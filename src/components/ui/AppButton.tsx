@@ -1,0 +1,57 @@
+import { ActivityIndicator, Pressable, Text, type PressableProps } from "react-native";
+
+import { colors } from "@/theme/colors";
+
+type ButtonVariant = "primary" | "secondary" | "ghost";
+
+interface AppButtonProps extends PressableProps {
+  label: string;
+  variant?: ButtonVariant;
+  loading?: boolean;
+  fullWidth?: boolean;
+}
+
+const variants: Record<ButtonVariant, { container: string; text: string; spinner: string }> = {
+  primary: {
+    container: "bg-brand-600 active:bg-brand-700",
+    text: "text-white",
+    spinner: colors.white,
+  },
+  secondary: {
+    container: "border border-brand-200 bg-brand-50 active:bg-brand-100",
+    text: "text-brand-700",
+    spinner: colors.brand[700],
+  },
+  ghost: {
+    container: "bg-transparent active:bg-brand-50",
+    text: "text-brand-700",
+    spinner: colors.brand[700],
+  },
+};
+
+export function AppButton({
+  label,
+  variant = "primary",
+  loading = false,
+  fullWidth = true,
+  disabled,
+  className = "",
+  ...props
+}: AppButtonProps) {
+  const style = variants[variant];
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled || loading}
+      className={`h-14 items-center justify-center rounded-2xl px-5 ${style.container} ${fullWidth ? "w-full" : ""} ${disabled || loading ? "opacity-60" : ""} ${className}`}
+      {...props}
+    >
+      {loading ? (
+        <ActivityIndicator color={style.spinner} />
+      ) : (
+        <Text className={`text-base font-bold ${style.text}`}>{label}</Text>
+      )}
+    </Pressable>
+  );
+}
