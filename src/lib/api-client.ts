@@ -19,15 +19,27 @@ export async function apiRequest<T>(
   path: string,
   { accessToken, headers, ...init }: RequestOptions = {},
 ): Promise<T> {
-  const response = await fetch(`${env.apiUrl}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      ...headers,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${env.apiUrl}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...headers,
+      },
+    });
+  } catch {
+    const developmentHint = __DEV__
+      ? ` (${env.apiUrl}). Kiểm tra điện thoại và máy chủ đang dùng cùng mạng Wi-Fi.`
+      : ".";
+    throw new ApiError(
+      `Không thể kết nối đến máy chủ${developmentHint}`,
+      0,
+    );
+  }
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
 
   if (!response.ok || !payload || payload.success === false) {

@@ -1,7 +1,47 @@
 import Constants from "expo-constants";
 
-const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL ?? Constants.expoConfig?.extra?.apiUrl;
+const LOCAL_API_PORT = 5000;
+const API_PATH = "/api/v1";
+const LOOPBACK_API_URL = `http://localhost:${LOCAL_API_PORT}${API_PATH}`;
+
+function readConfiguredApiUrl(): string | null {
+  const environmentUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  const manifestUrl = Constants.expoConfig?.extra?.apiUrl;
+  if (environmentUrl) return environmentUrl;
+  return typeof manifestUrl === "string" && manifestUrl.trim() ? manifestUrl.trim() : null;
+}
+
+function extractHostname(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    return new URL(value.includes("://") ? value : `http://${value}`).hostname;
+  } catch {
+    return null;
+  }
+}
+
+function getDevelopmentApiUrl(): string {
+  const expoHost = extractHostname(
+    Constants.expoConfig?.hostUri ?? Constants.expoGoConfig?.debuggerHost,
+  );
+  return expoHost
+    ? `http://${expoHost}:${LOCAL_API_PORT}${API_PATH}`
+    : LOOPBACK_API_URL;
+}
+
+function isLoopbackUrl(value: string): boolean {
+  const hostname = extractHostname(value);
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+}
+
+const configuredApiUrl = readConfiguredApiUrl();
+const developmentApiUrl = getDevelopmentApiUrl();
+const resolvedApiUrl =
+  configuredApiUrl && !(__DEV__ && isLoopbackUrl(configuredApiUrl))
+    ? configuredApiUrl
+    : developmentApiUrl;
 
 export const env = {
-  apiUrl: (configuredApiUrl ?? "http://localhost:5000/api/v1").replace(/\/$/, ""),
+  apiUrl: resolvedApiUrl.replace(/\/$/, ""),
+  socketUrl: resolvedApiUrl.replace(/\/api\/v1\/?$/, ""),
 };

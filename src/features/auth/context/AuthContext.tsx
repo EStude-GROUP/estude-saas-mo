@@ -2,13 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 import { authApi } from "@/features/auth/api/auth-api";
 import { secureStorage } from "@/lib/storage";
-import type { AuthSession, LoginPayload, User } from "@/types/auth";
+import type { AuthPortal, AuthSession, LoginPayload, User } from "@/types/auth";
 
 interface AuthContextValue {
   user: User | null;
+  accessToken: string | null;
+  portal: AuthPortal | null;
   isRestoring: boolean;
   isSubmitting: boolean;
-  login: (payload: LoginPayload) => Promise<void>;
+  login: (portal: AuthPortal, payload: LoginPayload) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -17,29 +19,44 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [portal, setPortal] = useState<AuthPortal | null>(null);
   const [isRestoring, setIsRestoring] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const clearSession = useCallback(async () => {
     setUser(null);
     setAccessToken(null);
-    await secureStorage.clearAccessToken();
+    setPortal(null);
+    await Promise.all([secureStorage.clearAccessToken(), secureStorage.clearPortal()]);
   }, []);
 
   useEffect(() => {
     async function restoreSession() {
-      const savedToken = await secureStorage.getAccessToken();
-      if (!savedToken) {
+      const [savedToken, savedPortal] = await Promise.all([
+        secureStorage.getAccessToken(),
+        secureStorage.getPortal(),
+      ]);
+      if (!savedToken || !isAuthPortal(savedPortal)) {
         setIsRestoring(false);
         return;
       }
 
       try {
-        const savedUser = await authApi.getCurrentUser(savedToken);
-        setAccessToken(savedToken);
+        let restoredToken = savedToken;
+        let savedUser: User;
+        try {
+          savedUser = await authApi.getCurrentUser(restoredToken);
+        } catch {
+          const refreshed = await authApi.refresh(savedPortal);
+          restoredToken = refreshed.accessToken;
+          await secureStorage.setAccessToken(restoredToken);
+          savedUser = await authApi.getCurrentUser(restoredToken);
+        }
+        setAccessToken(restoredToken);
+        setPortal(savedPortal);
         setUser(savedUser);
       } catch {
-        await secureStorage.clearAccessToken();
+        await Promise.all([secureStorage.clearAccessToken(), secureStorage.clearPortal()]);
       } finally {
         setIsRestoring(false);
       }
@@ -48,12 +65,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void restoreSession();
   }, []);
 
-  const login = useCallback(async (payload: LoginPayload) => {
+  const login = useCallback(async (selectedPortal: AuthPortal, payload: LoginPayload) => {
     setIsSubmitting(true);
     try {
-      const session: AuthSession = await authApi.login(payload);
-      await secureStorage.setAccessToken(session.accessToken);
+      const session: AuthSession = await authApi.login(selectedPortal, payload);
+      await Promise.all([
+        secureStorage.setAccessToken(session.accessToken),
+        secureStorage.setPortal(selectedPortal),
+      ]);
       setAccessToken(session.accessToken);
+      setPortal(selectedPortal);
       setUser(session.user);
     } finally {
       setIsSubmitting(false);
@@ -62,22 +83,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      if (accessToken) {
-        await authApi.logout(accessToken);
+      if (accessToken && portal) {
+        await authApi.logout(portal, accessToken);
       }
     } catch {
       // The local session must still be cleared if the server is unavailable.
     } finally {
       await clearSession();
     }
-  }, [accessToken, clearSession]);
+  }, [accessToken, clearSession, portal]);
 
   const value = useMemo(
-    () => ({ user, isRestoring, isSubmitting, login, logout }),
-    [isRestoring, isSubmitting, login, logout, user],
+    () => ({ user, accessToken, portal, isRestoring, isSubmitting, login, logout }),
+    [accessToken, isRestoring, isSubmitting, login, logout, portal, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+function isAuthPortal(value: string | null): value is AuthPortal {
+  return value === "admin" || value === "teacher" || value === "student" || value === "parent";
 }
 
 export function useAuth() {

@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, Text, type PressableProps } from "react-native";
+import { ActivityIndicator, Pressable, type PressableProps } from "react-native";
 
 import { colors } from "@/theme/colors";
+import { AppText as Text } from "@/components/ui/Typography";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
 
@@ -13,13 +14,13 @@ interface AppButtonProps extends PressableProps {
 
 const variants: Record<ButtonVariant, { container: string; text: string; spinner: string }> = {
   primary: {
-    container: "bg-brand-600 active:bg-brand-700",
+    container: "bg-brand-600 active:bg-brand-700 shadow-sm",
     text: "text-white",
     spinner: colors.white,
   },
   secondary: {
-    container: "border border-brand-200 bg-brand-50 active:bg-brand-100",
-    text: "text-brand-700",
+    container: "bg-white active:bg-slate-50 shadow-sm",
+    text: "text-ink",
     spinner: colors.brand[700],
   },
   ghost: {
@@ -44,7 +45,7 @@ export function AppButton({
     <Pressable
       accessibilityRole="button"
       disabled={disabled || loading}
-      className={`h-14 items-center justify-center rounded-2xl px-5 ${style.container} ${fullWidth ? "w-full" : ""} ${disabled || loading ? "opacity-60" : ""} ${className}`}
+      className={`h-14 items-center justify-center rounded-3xl px-5 ${style.container} ${fullWidth ? "w-full" : ""} ${disabled || loading ? "opacity-60" : ""} ${className}`}
       {...props}
     >
       {loading ? (

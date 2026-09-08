@@ -1,9 +1,9 @@
 import { apiRequest } from "@/lib/api-client";
-import type { AuthSession, LoginPayload, User } from "@/types/auth";
+import type { AuthPortal, AuthSession, LoginPayload, LoginSessionInfo, User } from "@/types/auth";
 
 export const authApi = {
-  login: (payload: LoginPayload) =>
-    apiRequest<AuthSession>("/auth/login", {
+  login: (portal: AuthPortal, payload: LoginPayload) =>
+    apiRequest<AuthSession>(`/auth/${portal}/login`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -11,9 +11,15 @@ export const authApi = {
   getCurrentUser: (accessToken: string) =>
     apiRequest<User>("/auth/me", { accessToken }),
 
-  logout: (accessToken: string) =>
-    apiRequest<Record<string, never>>("/auth/logout", {
+  refresh: (portal: AuthPortal) =>
+    apiRequest<{ accessToken: string }>(`/auth/${portal}/refresh-token`, { method: "POST" }),
+
+  logout: (portal: AuthPortal, accessToken: string) =>
+    apiRequest<Record<string, never>>(`/auth/${portal}/logout`, {
       method: "POST",
       accessToken,
     }),
+
+  sessions: (accessToken: string) =>
+    apiRequest<LoginSessionInfo[]>("/auth/sessions", { accessToken }),
 };

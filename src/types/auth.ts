@@ -1,4 +1,5 @@
-export type UserRole = "ADMIN" | "TEACHER" | "STUDENT";
+export type UserRole = "ADMIN" | "TEACHER" | "STUDENT" | "PARENT";
+export type AuthPortal = "admin" | "teacher" | "student" | "parent";
 
 export interface User {
   id: string;
@@ -7,7 +8,19 @@ export interface User {
   role: UserRole;
   status: "PENDING" | "ACTIVE" | "INACTIVE" | "LOCKED";
   avatarUrl: string | null;
+  phoneNumber?: string | null;
+  email?: string | null;
+  gender?: "M" | "F" | null;
+  birthday?: string | null;
+  provinceCity?: string | null;
+  specificAddress?: string | null;
+  degree?: string | null;
+  course?: string | null;
+  grade?: string | null;
+  assignedClass?: { id: string; code: string; name: string } | null;
+  assignedClasses?: Array<{ id: string; code: string; name: string }>;
   createdAt: string;
+  updatedAt?: string;
   lastLoginAt: string | null;
 }
 
@@ -19,6 +32,15 @@ export interface LoginPayload {
 export interface AuthSession {
   accessToken: string;
   user: User;
+}
+
+export interface LoginSessionInfo {
+  id: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+  expiresAt: string;
+  createdAt: string;
+  current: boolean;
 }
 
 interface ApiSuccess<T> {
