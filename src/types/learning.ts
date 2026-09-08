@@ -1,0 +1,237 @@
+import type { User, UserRole } from "@/types/auth";
+
+export type AccentTone = "blue" | "orange" | "green" | "yellow";
+
+export interface Subject {
+  id: string;
+  code: string;
+  name: string;
+  vietnameseName?: string | null;
+  description?: string;
+}
+
+export interface SchoolClass {
+  id: string;
+  code: string;
+  name: string;
+  academicYearId: string;
+  isActive?: boolean;
+}
+
+export interface StudentCourse {
+  id: string;
+  classId: string;
+  subjectId: string;
+  teacherId: string;
+  isActive: boolean;
+  teacher: Pick<User, "id" | "fullName" | "accountName" | "avatarUrl">;
+  subject: Subject;
+  schoolClass: SchoolClass;
+}
+
+export interface TeacherAssignedClass extends SchoolClass {
+  studentCount: number;
+  subjects: Subject[];
+}
+
+export interface TeacherManagedStudent {
+  id: string;
+  fullName: string;
+  accountName: string;
+  email: string | null;
+  avatarUrl: string | null;
+  status: "PENDING" | "ACTIVE" | "INACTIVE" | "LOCKED";
+  classes: Array<Pick<SchoolClass, "id" | "code" | "name">>;
+}
+
+export interface LearningMaterial {
+  id: string;
+  topicId: string | null;
+  teacherId: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  status: "PENDING" | "READY";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentCourseTopic {
+  id: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+  materials: LearningMaterial[];
+}
+
+export interface StudentCourseDetail extends StudentCourse {
+  enrollment: { joinedAt: string };
+  academicYear: { id: string; name: string; startsAt: string; endsAt: string; status: string } | null;
+  studentCount: number;
+  topics: StudentCourseTopic[];
+}
+
+export interface DashboardMetric {
+  key: string;
+  label: string;
+  value: number;
+  helper: string;
+  tone: string;
+}
+
+export interface DashboardOverview {
+  role: Extract<UserRole, "ADMIN" | "TEACHER">;
+  academicContext: { academicYear: string | null; term: string | null };
+  metrics: DashboardMetric[];
+  attention: Array<{ key: string; title: string; description: string; count: number; severity: "info" | "warning" | "critical" }>;
+  upcomingExams: Array<{ id: string; title: string; subjectName: string; className: string; startsAt: string; endsAt: string }>;
+}
+
+export interface StudentOverview {
+  student: User;
+  summary: {
+    classCount: number;
+    subjectCount: number;
+    completedExamCount: number;
+    averagePercentage: number | null;
+    warningCount: number;
+  };
+  subjectResults: Array<{ subjectId: string; subjectCode: string; subjectName: string; examCount: number; averagePercentage: number | null }>;
+  examResults: Array<{ id: string; examId: string; title: string; subjectName: string; className: string; status: string; percentage: number | null; submittedAt: string | null }>;
+}
+
+export type ExamStatus = "DRAFT" | "SCHEDULED" | "ONGOING" | "ENDED";
+export type StudentExamStatus = "UPCOMING" | "AVAILABLE" | "IN_PROGRESS" | "SUBMITTED" | "ENDED";
+export type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
+export type ExamQuestionType = "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE" | "ESSAY";
+
+export interface ExamAnswer {
+  questionId: string;
+  selectedOptionIds: string[];
+  essayText: string;
+  flagged: boolean;
+}
+
+export interface ExamQuestionOption {
+  id: string;
+  label: string;
+  text: string;
+}
+
+export interface ExamQuestion {
+  questionId: string;
+  points: number;
+  order: number;
+  question?: {
+    id: string;
+    content: string;
+    imageUrl?: string | null;
+    imageEnabled?: boolean;
+    type: ExamQuestionType;
+    options: ExamQuestionOption[];
+  } | null;
+}
+
+export interface ExamAttemptSummary {
+  id: string;
+  status: AttemptStatus;
+  startedAt: string;
+  expiresAt: string | null;
+  submittedAt: string | null;
+}
+
+export interface Exam {
+  id: string;
+  title: string;
+  subjectId: string;
+  subjectName: string;
+  classId: string;
+  className: string;
+  topicName: string;
+  description: string;
+  status: ExamStatus;
+  studentStatus?: StudentExamStatus;
+  currentAttempt?: ExamAttemptSummary | null;
+  attemptsUsed?: number;
+  attemptsRemaining?: number;
+  canStart?: boolean;
+  attemptedCount?: number;
+  totalPoints: number;
+  published: boolean;
+  questions: ExamQuestion[];
+  settings: {
+    startsAt: string;
+    endsAt: string;
+    durationMinutes: number;
+    attemptsAllowed: number;
+    showScoreImmediately?: boolean;
+    showCorrectAnswers?: boolean;
+  };
+  requiresAccessCode?: boolean;
+}
+
+export interface ExamAttempt {
+  id: string;
+  examId: string;
+  studentId: string;
+  studentName: string;
+  status: AttemptStatus;
+  startedAt: string;
+  expiresAt: string | null;
+  submittedAt: string | null;
+  answers: ExamAnswer[];
+  score: number | null;
+  correctCount: number | null;
+  durationSeconds: number | null;
+  examCode: string | null;
+}
+
+export interface ExamAttemptDetail extends ExamAttempt {
+  exam: Exam;
+}
+
+export type AttendanceStatus = "PRESENT" | "ABSENT";
+export interface AttendanceRecord {
+  id: string;
+  studentId: string;
+  sessionDate: string;
+  markedAt: string;
+  status: AttendanceStatus;
+  studentName?: string;
+  class?: { id: string; code: string; name: string } | null;
+  subject?: { id: string; name: string } | null;
+}
+export interface AttendanceRoster {
+  students: Array<Pick<User, "id" | "fullName" | "accountName" | "avatarUrl" | "status"> & { attendance: AttendanceRecord | null }>;
+}
+export interface PortalNotification {
+  id: string;
+  senderName: string;
+  title: string;
+  message: string;
+  kind: "CLASS_STUDENTS" | "CLASS_PARENTS" | "SYSTEM";
+  createdAt: string;
+  readAt: string | null;
+}
+export interface ParentEngagementOverview {
+  attendance: AttendanceRecord[];
+  upcomingExams: Array<{ id: string; title: string; subjectName: string; className: string; startsAt: string; endsAt: string }>;
+  notifications: PortalNotification[];
+}
+
+export interface ChatAttachment {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  classId: string;
+  senderId: string;
+  content: string;
+  createdAt: string;
+  sender: Pick<User, "id" | "fullName" | "accountName" | "avatarUrl">;
+  attachments?: ChatAttachment[];
+}

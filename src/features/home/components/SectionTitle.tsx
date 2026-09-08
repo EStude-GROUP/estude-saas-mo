@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { AppText as Text } from "@/components/ui/Typography";
 
 export function SectionTitle({ title, action }: { title: string; action?: string }) {
   return (

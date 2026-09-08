@@ -1,4 +1,5 @@
-import { Image, Text, View } from "react-native";
+import { Image, View } from "react-native";
+import { AppText as Text } from "@/components/ui/Typography";
 
 interface AvatarProps {
   name: string;

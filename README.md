@@ -1,6 +1,6 @@
 # EStude Mobile
 
-Ứng dụng mobile cho giáo viên và sinh viên, xây dựng bằng Expo SDK 57, React Native, TypeScript và NativeWind.
+Ứng dụng mobile cho học sinh, giáo viên, phụ huynh và quản trị viên, xây dựng bằng Expo SDK 57, React Native, TypeScript và NativeWind.
 
 ## Chạy dự án
 
@@ -12,7 +12,7 @@ npm start
 
 Sau đó quét QR bằng Expo Go hoặc dùng `npm run android` / `npm run ios`.
 
-> Với Android Emulator, đổi `EXPO_PUBLIC_API_URL` thành `http://10.0.2.2:5000/api/v1`. Thiết bị thật cần địa chỉ LAN của máy chạy backend, không dùng `localhost`.
+Khi phát triển local, ứng dụng tự lấy host của Metro/Expo để kết nối backend ở cổng `5000`; không cần lưu cứng IP Wi-Fi vào `.env`. Chỉ đặt `EXPO_PUBLIC_API_URL` khi dùng API remote hoặc production.
 
 ## Kiểm tra mã nguồn
 
@@ -35,8 +35,12 @@ src/
 
 ## Những gì đã có
 
-- Đăng nhập với API EStude (`/auth/login`) và khôi phục phiên (`/auth/me`).
+- Đăng nhập đúng portal EStude (`/auth/{portal}/login`), refresh token và khôi phục phiên (`/auth/me`).
 - Lưu access token bằng Expo SecureStore.
-- Dashboard khác nhau cho `TEACHER` và `STUDENT`.
+- Dashboard dùng dữ liệu thật, tự thay đổi cho `TEACHER`, `STUDENT`, `ADMIN` và `PARENT`.
+- Bottom navigation gồm Trang chủ, Lớp học, Bài thi, Trao đổi và Cá nhân.
+- Lớp/môn học, kỳ thi, chat lớp thời gian thực và danh sách phiên đăng nhập dùng lại backend hiện có.
 - Component tái sử dụng: nút, ô nhập, thẻ, avatar, layout màn hình và logo.
-- Thiết lập NativeWind/Tailwind theo màu `brand-600` `#2269EF` cùng nền `#F4F8FC`.
+- Ngôn ngữ thiết kế tối giản với surface trắng, accent tiết chế, card bo mềm và shadow nhẹ.
+
+Chi tiết ánh xạ Web-to-Mobile và toàn bộ nhóm endpoint nằm trong [`docs/FEATURE_MAPPING.md`](docs/FEATURE_MAPPING.md).

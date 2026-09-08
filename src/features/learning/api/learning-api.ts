@@ -1,0 +1,67 @@
+import { apiRequest } from "@/lib/api-client";
+import type {
+  ChatMessage,
+  DashboardOverview,
+  Exam,
+  ExamAnswer,
+  ExamAttempt,
+  ExamAttemptDetail,
+  StudentCourse,
+  StudentCourseDetail,
+  StudentOverview,
+  TeacherAssignedClass,
+  TeacherManagedStudent,
+  SchoolClass,
+  AttendanceRecord,
+  AttendanceRoster,
+  AttendanceStatus,
+  ParentEngagementOverview,
+  PortalNotification,
+} from "@/types/learning";
+import type { User } from "@/types/auth";
+
+export const learningApi = {
+  getDashboard: (accessToken: string) => apiRequest<DashboardOverview>("/dashboard/overview", { accessToken }),
+  getStudentOverview: (accessToken: string) => apiRequest<StudentOverview>("/users/me/student-overview", { accessToken }),
+  getStudentCourses: (accessToken: string) => apiRequest<StudentCourse[]>("/student/courses", { accessToken }),
+  getStudentCourse: (accessToken: string, classId: string, subjectId: string) =>
+    apiRequest<StudentCourseDetail>(`/student/courses/${encodeURIComponent(classId)}/${encodeURIComponent(subjectId)}`, { accessToken }),
+  getTeacherClasses: (accessToken: string) => apiRequest<TeacherAssignedClass[]>("/teacher/assigned-classes", { accessToken }),
+  getTeacherStudents: (accessToken: string) => apiRequest<TeacherManagedStudent[]>("/teacher/students", { accessToken }),
+  getClasses: (accessToken: string) => apiRequest<SchoolClass[]>("/classes", { accessToken }),
+  getChildren: (accessToken: string) => apiRequest<User[]>("/users/me/children", { accessToken }),
+  getExams: (accessToken: string) => apiRequest<Exam[]>("/exams", { accessToken }),
+  getExam: (accessToken: string, examId: string) =>
+    apiRequest<Exam>(`/exams/${encodeURIComponent(examId)}`, { accessToken }),
+  startExam: (accessToken: string, examId: string, accessCode?: string) =>
+    apiRequest<ExamAttempt>(`/exams/${encodeURIComponent(examId)}/attempts`, {
+      accessToken,
+      method: "POST",
+      body: JSON.stringify(accessCode ? { accessCode } : {}),
+    }),
+  getExamAttempt: (accessToken: string, attemptId: string) =>
+    apiRequest<ExamAttemptDetail>(`/exam-attempts/${encodeURIComponent(attemptId)}`, {
+      accessToken,
+    }),
+  saveExamAnswer: (accessToken: string, attemptId: string, answer: ExamAnswer) =>
+    apiRequest<ExamAttempt>(`/exam-attempts/${encodeURIComponent(attemptId)}/answer`, {
+      accessToken,
+      method: "PATCH",
+      body: JSON.stringify(answer),
+    }),
+  submitExam: (accessToken: string, attemptId: string, answers: ExamAnswer[]) =>
+    apiRequest<ExamAttempt>(`/exam-attempts/${encodeURIComponent(attemptId)}/submit`, {
+      accessToken,
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  getChatMessages: (accessToken: string, classId: string) =>
+    apiRequest<ChatMessage[]>(`/classes/${encodeURIComponent(classId)}/chat/messages`, { accessToken }),
+  getMyAttendance: (accessToken: string) => apiRequest<AttendanceRecord[]>("/attendance/me", { accessToken }),
+  getClassAttendance: (accessToken: string, classId: string, subjectId: string, date: string) => apiRequest<AttendanceRoster>(`/attendance/classes/${encodeURIComponent(classId)}?subjectId=${encodeURIComponent(subjectId)}&date=${encodeURIComponent(date)}`, { accessToken }),
+  saveClassAttendance: (accessToken: string, classId: string, subjectId: string, date: string, records: Array<{ studentId: string; status: AttendanceStatus }>) => apiRequest(`/attendance/classes/${encodeURIComponent(classId)}`, { accessToken, method: "POST", body: JSON.stringify({ subjectId, date, records }) }),
+  getNotifications: (accessToken: string) => apiRequest<PortalNotification[]>("/notifications/me", { accessToken }),
+  markNotificationRead: (accessToken: string, id: string) => apiRequest(`/notifications/${encodeURIComponent(id)}/read`, { accessToken, method: "PATCH" }),
+  sendClassNotification: (accessToken: string, payload: { classId: string; subjectId: string; audience: "STUDENTS" | "PARENTS"; title: string; message: string }) => apiRequest<{ recipientCount: number }>("/notifications/class", { accessToken, method: "POST", body: JSON.stringify(payload) }),
+  getParentEngagementOverview: (accessToken: string) => apiRequest<ParentEngagementOverview>("/parent/overview", { accessToken }),
+};
