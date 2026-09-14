@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LayoutAnimation, Modal, Pressable, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,11 +12,27 @@ import { CoursesScreen } from "@/features/learning/screens/CoursesScreen";
 import { ExamsScreen } from "@/features/learning/screens/ExamsScreen";
 import { ProfileScreen } from "@/features/profile/screens/ProfileScreen";
 import { ActivityScreen } from "@/features/engagement/screens/ActivityScreen";
+import { FlashcardsScreen } from "@/features/study-coach/screens/FlashcardsScreen";
+import { StudyCoachQuizScreen } from "@/features/study-coach/screens/StudyCoachQuizScreen";
+import { StudyCoachHomeScreen } from "@/features/study-coach/screens/StudyCoachHomeScreen";
+import { StudyCoachMasteryScreen } from "@/features/study-coach/screens/StudyCoachMasteryScreen";
+import { StudyCoachInsightsScreen } from "@/features/study-coach/screens/StudyCoachInsightsScreen";
+import { StudyCoachMaterialDetailScreen } from "@/features/study-coach/screens/StudyCoachMaterialDetailScreen";
+import { StudyCoachKnowledgeMapScreen } from "@/features/study-coach/screens/StudyCoachKnowledgeMapScreen";
 import { colors } from "@/theme/colors";
 import { AppText as Text } from "@/components/ui/Typography";
 import type { UserRole } from "@/types/auth";
 
-type TabName = "home" | "courses" | "exams" | "chat" | "activity" | "profile";
+type TabName = "home" | "courses" | "exams" | "chat" | "activity" | "study-coach" | "study-material" | "knowledge-map" | "flashcards" | "study-quiz" | "mastery" | "insights" | "profile";
+const studentOnlyTabs = new Set<TabName>([
+  "study-coach",
+  "study-material",
+  "knowledge-map",
+  "flashcards",
+  "study-quiz",
+  "mastery",
+  "insights",
+]);
 const tabs: Array<{ id: TabName; label: string; icon: keyof typeof Feather.glyphMap }> = [
   { id: "home", label: "Trang chủ", icon: "home" },
   { id: "courses", label: "Lớp học", icon: "book-open" },
@@ -30,19 +46,38 @@ export function AppNavigator() {
   const [activeTab, setActiveTab] = useState<TabName>("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [examMode, setExamMode] = useState(false);
+  const [studyMaterialId, setStudyMaterialId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveTab("home");
+    setMenuOpen(false);
+    setExamMode(false);
+    setStudyMaterialId(null);
+  }, [user?.id, user?.role]);
+
   if (isRestoring) return <SplashScreen />;
   if (!user) return <LoginScreen />;
 
   const openMenu = () => setMenuOpen(true);
+  const displayedTab = user.role !== "STUDENT" && studentOnlyTabs.has(activeTab)
+    ? "home"
+    : activeTab;
   return (
     <View className="flex-1 bg-canvas">
-      {activeTab === "home" ? <HomeScreen onOpenMenu={openMenu} onOpenNotifications={() => setActiveTab("activity")} onOpenExams={() => setActiveTab("exams")} onOpenProfile={() => setActiveTab("profile")} /> : null}
-      {activeTab === "courses" ? <CoursesScreen /> : null}
-      {activeTab === "exams" ? <ExamsScreen onExamModeChange={setExamMode} /> : null}
-      {activeTab === "chat" ? <ChatScreen /> : null}
-      {activeTab === "activity" ? <ActivityScreen /> : null}
-      {activeTab === "profile" ? <ProfileScreen onOpenMenu={openMenu} /> : null}
-      {!examMode ? <BottomTabBar activeTab={activeTab} onChange={setActiveTab} /> : null}
+      {displayedTab === "home" ? <HomeScreen onOpenMenu={openMenu} onOpenNotifications={() => setActiveTab("activity")} onOpenExams={() => setActiveTab("exams")} onOpenProfile={() => setActiveTab("profile")} /> : null}
+      {displayedTab === "courses" ? <CoursesScreen /> : null}
+      {displayedTab === "exams" ? <ExamsScreen onExamModeChange={setExamMode} /> : null}
+      {displayedTab === "chat" ? <ChatScreen /> : null}
+      {displayedTab === "activity" ? <ActivityScreen /> : null}
+      {displayedTab === "study-coach" ? <StudyCoachHomeScreen onFlashcards={() => { setStudyMaterialId(null); setActiveTab("flashcards"); }} onQuiz={() => { setStudyMaterialId(null); setActiveTab("study-quiz"); }} onMastery={() => { setStudyMaterialId(null); setActiveTab("mastery"); }} onInsights={() => { setStudyMaterialId(null); setActiveTab("insights"); }} onMaterial={(id) => { setStudyMaterialId(id); setActiveTab("study-material"); }} /> : null}
+      {displayedTab === "study-material" && studyMaterialId ? <StudyCoachMaterialDetailScreen materialId={studyMaterialId} onBack={() => setActiveTab("study-coach")} onMap={() => setActiveTab("knowledge-map")} onFlashcards={() => setActiveTab("flashcards")} onQuiz={() => setActiveTab("study-quiz")} onMastery={() => setActiveTab("mastery")} onInsights={() => setActiveTab("insights")} /> : null}
+      {displayedTab === "knowledge-map" && studyMaterialId ? <StudyCoachKnowledgeMapScreen materialId={studyMaterialId} onBack={() => setActiveTab("study-material")} /> : null}
+      {displayedTab === "flashcards" ? <FlashcardsScreen documentId={studyMaterialId ?? undefined} onBack={() => setActiveTab(studyMaterialId ? "study-material" : "study-coach")} /> : null}
+      {displayedTab === "study-quiz" ? <StudyCoachQuizScreen documentId={studyMaterialId ?? undefined} onBack={() => setActiveTab(studyMaterialId ? "study-material" : "study-coach")} /> : null}
+      {displayedTab === "mastery" ? <StudyCoachMasteryScreen documentId={studyMaterialId ?? undefined} onBack={() => setActiveTab(studyMaterialId ? "study-material" : "study-coach")} onQuiz={() => setActiveTab("study-quiz")} /> : null}
+      {displayedTab === "insights" ? <StudyCoachInsightsScreen initialDocumentId={studyMaterialId ?? undefined} onBack={() => setActiveTab(studyMaterialId ? "study-material" : "study-coach")} onFlashcards={() => setActiveTab("flashcards")} onQuiz={() => setActiveTab("study-quiz")} onMastery={() => setActiveTab("mastery")} /> : null}
+      {displayedTab === "profile" ? <ProfileScreen onOpenMenu={openMenu} /> : null}
+      {!examMode ? <BottomTabBar activeTab={displayedTab} onChange={setActiveTab} /> : null}
       <MoreMenu open={menuOpen} role={user.role} onClose={() => setMenuOpen(false)} onNavigate={(tab) => { setMenuOpen(false); setActiveTab(tab); }} />
     </View>
   );
@@ -64,6 +99,9 @@ function BottomTabBar({ activeTab, onChange }: { activeTab: TabName; onChange: (
 
 const menuByRole: Record<UserRole, Array<{ icon: keyof typeof Feather.glyphMap; label: string; target: TabName }>> = {
   STUDENT: [
+    { icon: "cpu", label: "AI Study Coach", target: "study-coach" },
+    { icon: "help-circle", label: "Quiz AI Study Coach", target: "study-quiz" },
+    { icon: "layers", label: "Ôn tập bằng Flashcards", target: "flashcards" },
     { icon: "message-circle", label: "Trao đổi lớp học", target: "chat" },
     { icon: "bell", label: "Điểm danh và thông báo", target: "activity" },
     { icon: "bar-chart-2", label: "Điểm và phân tích học tập", target: "exams" },

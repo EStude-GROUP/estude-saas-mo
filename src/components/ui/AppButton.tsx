@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, type PressableProps } from "react-native"
 import { colors } from "@/theme/colors";
 import { AppText as Text } from "@/components/ui/Typography";
 
-type ButtonVariant = "primary" | "secondary" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 interface AppButtonProps extends PressableProps {
   label: string;
@@ -27,6 +27,11 @@ const variants: Record<ButtonVariant, { container: string; text: string; spinner
     container: "bg-transparent active:bg-brand-50",
     text: "text-brand-700",
     spinner: colors.brand[700],
+  },
+  danger: {
+    container: "bg-rose-50 active:bg-rose-100",
+    text: "text-rose-700",
+    spinner: colors.danger,
   },
 };
 
