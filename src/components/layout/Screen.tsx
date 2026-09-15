@@ -9,7 +9,7 @@ interface ScreenProps extends ViewProps {
 export function Screen({ children, scrollable = false, className = "", scrollViewProps, ...props }: ScreenProps) {
   if (scrollable) {
     return (
-      <SafeAreaView className="flex-1 bg-canvas" edges={["top"]}>
+      <SafeAreaView className="flex-1 bg-canvas" edges={["top"]} {...props}>
         <ScrollView
           className="flex-1"
           contentContainerClassName={`px-5 pb-10 ${className}`}

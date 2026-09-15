@@ -52,6 +52,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await secureStorage.setAccessToken(restoredToken);
           savedUser = await authApi.getCurrentUser(restoredToken);
         }
+        if (portalForRole(savedUser.role) !== savedPortal) {
+          throw new Error("Stored portal does not match the authenticated user role.");
+        }
         setAccessToken(restoredToken);
         setPortal(savedPortal);
         setUser(savedUser);
@@ -69,6 +72,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsSubmitting(true);
     try {
       const session: AuthSession = await authApi.login(selectedPortal, payload);
+      if (portalForRole(session.user.role) !== selectedPortal) {
+        throw new Error("Phiên đăng nhập không thuộc cổng tài khoản đã chọn.");
+      }
       await Promise.all([
         secureStorage.setAccessToken(session.accessToken),
         secureStorage.setPortal(selectedPortal),
@@ -103,6 +109,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 function isAuthPortal(value: string | null): value is AuthPortal {
   return value === "admin" || value === "teacher" || value === "student" || value === "parent";
+}
+
+function portalForRole(role: User["role"]): AuthPortal {
+  return role.toLowerCase() as AuthPortal;
 }
 
 export function useAuth() {
