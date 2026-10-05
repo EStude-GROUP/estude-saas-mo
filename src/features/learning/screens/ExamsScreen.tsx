@@ -16,12 +16,26 @@ import { useAsyncData } from "@/hooks/useAsyncData";
 import { colors } from "@/theme/colors";
 import type { Exam, ExamAnswer, ExamAttemptDetail, ExamQuestion } from "@/types/learning";
 
-export function ExamsScreen({ onExamModeChange }: { onExamModeChange?: (active: boolean) => void }) {
+export function ExamsScreen({ onExamModeChange, initialExamId, onDeepLinkHandled }: {
+  onExamModeChange?: (active: boolean) => void;
+  initialExamId?: string | null;
+  onDeepLinkHandled?: () => void;
+}) {
   const { user, accessToken } = useAuth();
   const state = useAsyncData(() => accessToken ? learningApi.getExams(accessToken) : Promise.resolve([]), [accessToken]);
   const [selectedExam, setSelectedExam] = useState<Exam | null>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const requestedDeepLink = useRef<string | null>(null);
   const teacher = user?.role === "TEACHER";
+
+  useEffect(() => {
+    if (!initialExamId) { requestedDeepLink.current = null; return; }
+    if (!accessToken || requestedDeepLink.current === initialExamId) return;
+    requestedDeepLink.current = initialExamId;
+    void learningApi.getExam(accessToken, initialExamId).then(setSelectedExam)
+      .catch((cause: unknown) => Alert.alert('Không thể mở bài thi', cause instanceof Error ? cause.message : 'Vui lòng thử lại.'))
+      .finally(() => onDeepLinkHandled?.());
+  }, [accessToken, initialExamId, onDeepLinkHandled]);
 
   useEffect(() => {
     onExamModeChange?.(Boolean(attemptId));

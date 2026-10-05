@@ -18,19 +18,20 @@ interface HomeScreenProps {
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
   onOpenExams: () => void;
+  onOpenCalendar: () => void;
   onOpenProfile: () => void;
 }
 
-export function HomeScreen({ onOpenMenu, onOpenNotifications, onOpenExams, onOpenProfile }: HomeScreenProps) {
+export function HomeScreen({ onOpenMenu, onOpenNotifications, onOpenExams, onOpenCalendar, onOpenProfile }: HomeScreenProps) {
   const { user, accessToken } = useAuth();
   if (!user || !accessToken) return null;
 
-  if (user.role === "STUDENT") return <StudentHome accessToken={accessToken} onOpenNotifications={onOpenNotifications} onOpenExams={onOpenExams} onOpenProfile={onOpenProfile} />;
+  if (user.role === "STUDENT") return <StudentHome accessToken={accessToken} onOpenNotifications={onOpenNotifications} onOpenExams={onOpenExams} onOpenCalendar={onOpenCalendar} onOpenProfile={onOpenProfile} />;
   if (user.role === "TEACHER" || user.role === "ADMIN") return <StaffHome accessToken={accessToken} onOpenMenu={onOpenMenu} />;
   return <ParentHome onOpenMenu={onOpenMenu} />;
 }
 
-function StudentHome({ accessToken, onOpenNotifications, onOpenExams, onOpenProfile }: { accessToken: string; onOpenNotifications: () => void; onOpenExams: () => void; onOpenProfile: () => void }) {
+function StudentHome({ accessToken, onOpenNotifications, onOpenExams, onOpenCalendar, onOpenProfile }: { accessToken: string; onOpenNotifications: () => void; onOpenExams: () => void; onOpenCalendar: () => void; onOpenProfile: () => void }) {
   const { user } = useAuth();
   const exams = useAsyncData(() => learningApi.getExams(accessToken), [accessToken]);
   const notifications = useAsyncData(() => learningApi.getNotifications(accessToken), [accessToken]);
@@ -80,8 +81,8 @@ function StudentHome({ accessToken, onOpenNotifications, onOpenExams, onOpenProf
       </View>
 
       <View className="mt-7">
-        <SectionLabel title="Lịch học" caption={formatSelectedDate(selectedDate)} />
-        <InlineState icon="calendar" title="Thời khóa biểu chưa được đồng bộ" message="Khi nhà trường cập nhật lịch học, các tiết học và phòng học sẽ xuất hiện tại đây." />
+        <SectionLabel title="Lịch học tập" caption={formatSelectedDate(selectedDate)} />
+        <Pressable onPress={onOpenCalendar} accessibilityRole="button"><InlineState icon="calendar" title="Xem bài tập và bài thi" message="Mở lịch để xem hạn bài tập và thời gian kiểm tra đúng theo ngày." /></Pressable>
       </View>
 
       <View className="mt-7">

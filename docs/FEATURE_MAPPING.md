@@ -1,5 +1,11 @@
 # EStude Web-to-Mobile Feature Mapping
 
+## Assignment / Submission / Grading (29/09/2026)
+
+API/types cho Student Assignment đã IMPLEMENTED trong `src/features/learning/api/assignment-api.ts` và `src/types/assignment.ts`: active/history, detail, idempotent submit, upload session/confirm và private file access. Không thay đổi API course/content hiện có.
+
+Native UI xem/nộp Assignment và Teacher grading trên Mobile: **DEFERRED**. Luồng hoàn chỉnh hiện nằm trên Web; không coi việc có API/types là đã hỗ trợ native submission. Không bổ sung Progress/AI trong task này.
+
 Tài liệu này là nguồn tham chiếu cho việc chuyển tính năng từ Web sang Mobile. Mobile không định nghĩa API nghiệp vụ mới; mọi dữ liệu và thao tác đều dùng lại endpoint hiện có dưới `/api/v1`.
 
 ## Nguyên tắc điều hướng
@@ -39,7 +45,8 @@ Bottom navigation dành cho năm tác vụ có tần suất cao nhất: Trang ch
 | Chưa có API thời khóa biểu/bài tập | Home hiển thị trạng thái chưa đồng bộ, không tạo dữ liệu giả; cần backend bổ sung contract lịch và deadline |
 | `GET /users/me/children` | Danh sách card học sinh liên kết cho Parent |
 | `GET /student/courses` | Card môn học, vạch màu mảnh theo môn |
-| `GET /student/courses/:classId/:subjectId` | Chi tiết môn theo danh sách topic dọc |
+| `GET /student/courses/:classId/:subjectId` | Đã triển khai: Môn → Topic → Lesson → Resource, mở/đóng từng cấp và làm mới |
+| `GET /student/lesson-resources/:id/access` | Đã triển khai: kiểm tra quyền trên backend trước khi mở file/link bằng trình xem của thiết bị |
 | `GET /student/materials/:id/{preview-url,download-url}` | Xem trước hoặc tải học liệu từ action sheet |
 | `GET /teacher/assigned-classes` | Danh sách lớp giảng dạy, số học sinh và môn phụ trách |
 | `GET /teacher/assigned-classes/:id` | Tổng quan một lớp |
@@ -49,6 +56,8 @@ Bottom navigation dành cho năm tác vụ có tần suất cao nhất: Trang ch
 Backend chưa có endpoint thời khóa biểu. Lịch tuần trên Web hiện là dữ liệu giao diện mẫu, vì vậy Mobile không sao chép dữ liệu giả này vào luồng production.
 
 ### Học liệu và nội dung lớp
+
+Cập nhật 2026-09-29: Student đã có màn CourseContentScreen và typing Lesson/Resource. Các luồng soạn Topic/Lesson, publish/archive của Teacher trong bảng dưới là ánh xạ dự kiến; hiện triển khai trên Web, chưa có UI soạn nội dung trên Mobile. API cũ topic.materials được giữ để tương thích client cũ.
 
 | Backend | Mobile |
 | --- | --- |

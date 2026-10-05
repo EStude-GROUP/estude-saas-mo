@@ -1,4 +1,6 @@
 import { Pressable, View } from "react-native";
+import { useState } from 'react';
+import { CourseContentScreen } from './CourseContentScreen';
 import { Feather } from "@expo/vector-icons";
 import { AppText as Text } from "@/components/ui/Typography";
 
@@ -23,8 +25,10 @@ export function CoursesScreen() {
 }
 
 function StudentCourses({ accessToken }: { accessToken: string }) {
+  const [selected, setSelected] = useState<StudentCourse | null>(null);
   const state = useAsyncData(() => learningApi.getStudentCourses(accessToken), [accessToken]);
-  return <CourseLayout title="Môn học" caption="Bài giảng và học liệu của bạn" state={state} render={(items) => items.map((course, index) => <StudentCourseCard key={course.id} course={course} index={index} />)} />;
+  if (selected) return <CourseContentScreen course={selected} accessToken={accessToken} onBack={() => setSelected(null)} />;
+  return <CourseLayout title="Môn học" caption="Bài giảng và học liệu của bạn" state={state} render={(items) => items.map((course, index) => <Pressable key={course.id} accessibilityRole="button" onPress={() => setSelected(course)}><StudentCourseCard course={course} index={index} /></Pressable>)} />;
 }
 
 function TeacherClasses({ accessToken }: { accessToken: string }) {
