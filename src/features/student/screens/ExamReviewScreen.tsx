@@ -1,0 +1,143 @@
+import { useState } from "react";
+import { Pressable } from "react-native";
+import { AppCard } from "@/components/ui/AppCard";
+import { AppButton } from "@/components/ui/AppButton";
+import { AppTextField } from "@/components/ui/AppTextField";
+import { AppText as Text } from "@/components/ui/Typography";
+import { useAuth } from "@/features/auth/context/AuthContext";
+import { learningApi } from "@/features/learning/api/learning-api";
+import {
+  StudentPage,
+  Chips,
+  DataState,
+  dateLabel,
+} from "@/features/student/components/StudentUI";
+import { useAsyncData } from "@/hooks/useAsyncData";
+import type { StudentNavigate } from "@/navigation/student-routes";
+
+export function ExamReviewScreen({
+  onBack,
+  onNavigate,
+}: {
+  onBack?: () => void;
+  onNavigate: StudentNavigate;
+}) {
+  const { accessToken } = useAuth();
+  const state = useAsyncData(
+    () => learningApi.getStudentOverview(accessToken!),
+    [accessToken],
+  );
+  const [query, setQuery] = useState("");
+  const [subject, setSubject] = useState("all");
+  const [priority, setPriority] = useState("all");
+  const items =
+    state.data?.examResults.filter(
+      (item) =>
+        item.status === "SUBMITTED" &&
+        (subject === "all" || item.subjectName === subject) &&
+        `${item.title} ${item.subjectName}`
+          .toLocaleLowerCase("vi")
+          .includes(query.toLocaleLowerCase("vi")) &&
+        (priority !== "support" ||
+          (item.percentage != null && item.percentage < 50)),
+    ) ?? [];
+  return (
+    <StudentPage
+      title="Ôn tập bài kiểm tra"
+      subtitle="Xem kết quả, phân tích kiến thức cần củng cố và luyện tập theo bài đã nộp."
+      onBack={onBack}
+      onRefresh={() => void state.reload()}
+      refreshing={state.isLoading}
+    >
+      <AppButton
+        label="Ôn Flashcards"
+        variant="secondary"
+        onPress={() => onNavigate({ screen: "flashcards" })}
+      />
+      <AppButton
+        label="Làm Quiz Study Coach"
+        variant="secondary"
+        onPress={() => onNavigate({ screen: "study-quiz" })}
+      />
+      <AppTextField
+        label="Tìm bài kiểm tra"
+        icon="search"
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Tên bài hoặc môn học"
+      />
+      <DataState state={state}>
+        <Chips
+          label="Môn học"
+          value={subject}
+          onChange={setSubject}
+          items={[
+            { id: "all", label: "Tất cả" },
+            ...Array.from(
+              new Set(state.data?.examResults.map((item) => item.subjectName)),
+            ).map((name) => ({ id: name, label: name })),
+          ]}
+        />
+        <Chips
+          label="Ưu tiên ôn tập"
+          value={priority}
+          onChange={setPriority}
+          items={[
+            { id: "all", label: "Tất cả" },
+            { id: "support", label: "Cần củng cố" },
+          ]}
+        />
+        <AppCard className="p-5">
+          <Text className="text-base font-bold text-ink">
+            {state.data?.summary.completedExamCount ?? 0} bài đã hoàn thành
+          </Text>
+          <Text className="mt-2 text-sm text-muted">
+            Kết quả trung bình:{" "}
+            {state.data?.summary.averagePercentage == null
+              ? "Chưa có điểm"
+              : `${state.data.summary.averagePercentage.toFixed(1)}%`}
+          </Text>
+        </AppCard>
+        {items.map((item) => (
+          <AppCard key={item.id} className="p-5">
+            <Text className="text-xs font-bold text-brand-700">
+              {item.subjectName} · {item.className}
+            </Text>
+            <Text className="mt-2 text-lg font-bold text-ink">
+              {item.title}
+            </Text>
+            <Text className="mt-2 text-sm text-muted">
+              {item.percentage == null
+                ? "Chưa công bố điểm"
+                : `${item.percentage.toFixed(1)}%`}{" "}
+              · {dateLabel(item.submittedAt)}
+            </Text>
+            <AppButton
+              className="mt-4"
+              label="Phân tích và ôn tập"
+              onPress={() =>
+                onNavigate({ screen: "analysis", attemptId: item.id })
+              }
+            />
+            <Pressable
+              accessibilityRole="button"
+              className="mt-3 min-h-11 items-center justify-center"
+              onPress={() =>
+                onNavigate({ screen: "attempt", attemptId: item.id })
+              }
+            >
+              <Text className="text-sm font-bold text-brand-700">
+                Xem bài làm
+              </Text>
+            </Pressable>
+          </AppCard>
+        ))}
+        {!items.length ? (
+          <Text className="text-sm text-muted">
+            Chưa có bài đã nộp phù hợp với bộ lọc.
+          </Text>
+        ) : null}
+      </DataState>
+    </StudentPage>
+  );
+}

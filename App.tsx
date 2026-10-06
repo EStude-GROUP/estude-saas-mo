@@ -10,7 +10,9 @@ import { useFonts } from "@expo-google-fonts/inter/useFonts";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { AlertDialogHost } from "@/components/ui/AlertDialogHost";
 import { AppNavigator } from "@/navigation/AppNavigator";
+import { StudentAccessProvider } from "@/features/student/components/StudentAccess";
 import { AuthProvider } from "@/features/auth/context/AuthContext";
 
 export default function App() {
@@ -29,8 +31,11 @@ export default function App() {
     <SafeAreaProvider>
       <AuthProvider>
         <StatusBar style="dark" />
-        <AppNavigator />
+        <StudentAccessProvider>
+          <AppNavigator />
+        </StudentAccessProvider>
       </AuthProvider>
+      <AlertDialogHost />
     </SafeAreaProvider>
   );
 }

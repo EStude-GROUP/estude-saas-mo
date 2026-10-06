@@ -8,7 +8,9 @@ function readConfiguredApiUrl(): string | null {
   const environmentUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
   const manifestUrl = Constants.expoConfig?.extra?.apiUrl;
   if (environmentUrl) return environmentUrl;
-  return typeof manifestUrl === "string" && manifestUrl.trim() ? manifestUrl.trim() : null;
+  return typeof manifestUrl === "string" && manifestUrl.trim()
+    ? manifestUrl.trim()
+    : null;
 }
 
 function extractHostname(value: string | null | undefined): string | null {
@@ -31,15 +33,22 @@ function getDevelopmentApiUrl(): string {
 
 function isLoopbackUrl(value: string): boolean {
   const hostname = extractHostname(value);
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  return (
+    hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1"
+  );
 }
 
 const configuredApiUrl = readConfiguredApiUrl();
 const developmentApiUrl = getDevelopmentApiUrl();
-const resolvedApiUrl =
-  configuredApiUrl && !(__DEV__ && isLoopbackUrl(configuredApiUrl))
-    ? configuredApiUrl
-    : developmentApiUrl;
+const resolvedApiUrl = (() => {
+  if (!configuredApiUrl) return developmentApiUrl;
+  if (__DEV__ && isLoopbackUrl(configuredApiUrl)) {
+    const url = new URL(configuredApiUrl);
+    url.hostname = new URL(developmentApiUrl).hostname;
+    return url.toString().replace(/\/$/, "");
+  }
+  return configuredApiUrl;
+})();
 
 export const env = {
   apiUrl: resolvedApiUrl.replace(/\/$/, ""),

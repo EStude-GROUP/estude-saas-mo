@@ -1,11 +1,19 @@
-export type StudyCoachMaterialLifecycle = "UPLOAD_PENDING" | "READY_TO_PROCESS" | "PROCESSING" | "CANCELLED" | "READY" | "FAILED" | "UNAVAILABLE";
+export type StudyCoachMaterialLifecycle =
+  | "UPLOAD_PENDING"
+  | "READY_TO_PROCESS"
+  | "PROCESSING"
+  | "CANCELLED"
+  | "READY"
+  | "FAILED"
+  | "UNAVAILABLE";
 export interface StudyCoachMaterial {
   id: string;
   title: string;
   mimeType: string;
   size: number;
   uploadStatus: "PENDING" | "READY";
-  processingStatus: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED";
+  processingStatus:
+    "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED";
   lifecycle: StudyCoachMaterialLifecycle;
   version: number;
   pageCount: number | null;
@@ -15,10 +23,30 @@ export interface StudyCoachMaterial {
   createdAt: string;
   updatedAt: string;
 }
-export interface StudyCoachMaterialPage { items: StudyCoachMaterial[]; meta: { page: number; limit: number; total: number; totalPages: number } }
-export interface StudyCoachSubject { id: string; code: string; name: string; vietnameseName?: string | null; isActive?: boolean }
+export interface StudyCoachMaterialPage {
+  items: StudyCoachMaterial[];
+  meta: { page: number; limit: number; total: number; totalPages: number };
+}
+export interface StudyCoachSubject {
+  id: string;
+  code: string;
+  name: string;
+  vietnameseName?: string | null;
+  isActive?: boolean;
+}
 export interface StudyCoachUploadSession {
-  material: { id: string; title: string; mimeType: string; size: number; uploadStatus: "PENDING" | "READY"; processingStatus: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED" | null; version: number; createdAt: string; updatedAt: string };
+  material: {
+    id: string;
+    title: string;
+    mimeType: string;
+    size: number;
+    uploadStatus: "PENDING" | "READY";
+    processingStatus:
+      "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED" | null;
+    version: number;
+    createdAt: string;
+    updatedAt: string;
+  };
   uploadUrl: string;
   method: "PUT";
   expiresIn: number;
@@ -45,7 +73,8 @@ export interface StudyCoachCapabilities {
   adaptiveLearning: { enabled: boolean };
   insights: { enabled: boolean };
 }
-export type KnowledgeRelationType = "PREREQUISITE" | "PART_OF" | "RELATED_TO" | "CAUSES" | "CONTRASTS";
+export type KnowledgeRelationType =
+  "PREREQUISITE" | "PART_OF" | "RELATED_TO" | "CAUSES" | "CONTRASTS";
 export interface StudyCoachKnowledgeMap {
   materialId: string;
   materialTitle: string;
@@ -54,8 +83,27 @@ export interface StudyCoachKnowledgeMap {
   summary: string;
   version: number;
   status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
-  topics: Array<{ id: string; stableKey: string; parentTopicId: string | null; title: string; summary: string; order: number; concepts: Array<{ id: string; stableKey: string; title: string; definition: string; importance: "CORE" | "SUPPORTING" }> }>;
-  relations: Array<{ id: string; fromConceptId: string; toConceptId: string; type: KnowledgeRelationType }>;
+  topics: Array<{
+    id: string;
+    stableKey: string;
+    parentTopicId: string | null;
+    title: string;
+    summary: string;
+    order: number;
+    concepts: Array<{
+      id: string;
+      stableKey: string;
+      title: string;
+      definition: string;
+      importance: "CORE" | "SUPPORTING";
+    }>;
+  }>;
+  relations: Array<{
+    id: string;
+    fromConceptId: string;
+    toConceptId: string;
+    type: KnowledgeRelationType;
+  }>;
   updatedAt: string;
 }
 
@@ -83,16 +131,91 @@ export interface StudyCoachFlashcardQueue {
   asOf: string;
 }
 
-export type StudyCoachQuizQuestionType = "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE";
-export interface StudyCoachQuizSummary { id: string; title: string; description: string; subject: { id: string; name: string }; document: { id: string; name: string }; availableQuestionCount: number; activeAttemptId: string | null }
-export interface StudyCoachQuizQuestion { questionId: string; order: number; type: StudyCoachQuizQuestionType; content: string; options: Array<{ id: string; label: string; text: string }>; score: 1; maxScore: 1; conceptIds: string[]; sourceReferences: unknown[]; difficulty: string; answerState: "ANSWERED" | "UNANSWERED" }
-export interface StudyCoachQuizAnswer { questionId: string; selectedOptionIndexes: number[]; isCorrect: boolean; score: 0 | 1; answeredAt: string; responseTimeMs: number }
-export interface StudyCoachQuizAttempt { attemptId: string; examId: string; status: "IN_PROGRESS"; title: string; documentId: string; startedAt: string; totalQuestions: number; answeredCount: number; unansweredCount: number; currentQuestionIndex: number; questions: StudyCoachQuizQuestion[]; answers: StudyCoachQuizAnswer[] }
-export interface StudyCoachQuizAnswerResult extends StudyCoachQuizAnswer { attemptId: string; examId: string; idempotentReplay: boolean; progress: { answeredCount: number; totalQuestions: number } }
-export interface StudyCoachQuizResult { attemptId: string; examId: string; status: "SUBMITTED"; title: string; submittedAt: string; durationSeconds: number; idempotentReplay: boolean; totalQuestions: number; correctCount: number; incorrectCount: number; unansweredCount: number; percentage: number; score: number; maxScore: number; questions: Array<{ questionId: string; order: number; isCorrect: boolean; selectedOptionIndexes: number[]; score: number; maxScore: 1; type: StudyCoachQuizQuestionType; content: string; options: Array<{ id: string; label: string; text: string }>; conceptIds: string[] }> }
+export type StudyCoachQuizQuestionType =
+  "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE" | "FILL_BLANK";
+export interface StudyCoachQuizSummary {
+  id: string;
+  title: string;
+  description: string;
+  subject: { id: string; name: string };
+  document: { id: string; name: string };
+  availableQuestionCount: number;
+  activeAttemptId: string | null;
+}
+export interface StudyCoachQuizQuestion {
+  questionId: string;
+  order: number;
+  type: StudyCoachQuizQuestionType;
+  content: string;
+  options: Array<{ id: string; label: string; text: string }>;
+  score: 1;
+  maxScore: 1;
+  conceptIds: string[];
+  sourceReferences: unknown[];
+  difficulty: string;
+  answerState: "ANSWERED" | "UNANSWERED";
+}
+export interface StudyCoachQuizAnswer {
+  questionId: string;
+  selectedOptionIndexes: number[];
+  textAnswer: string | null;
+  answeredAt: string;
+  responseTimeMs: number;
+}
+export interface StudyCoachQuizAttempt {
+  attemptId: string;
+  examId: string;
+  status: "IN_PROGRESS";
+  title: string;
+  documentId: string;
+  startedAt: string;
+  totalQuestions: number;
+  answeredCount: number;
+  unansweredCount: number;
+  currentQuestionIndex: number;
+  questions: StudyCoachQuizQuestion[];
+  answers: StudyCoachQuizAnswer[];
+}
+export interface StudyCoachQuizAnswerResult extends StudyCoachQuizAnswer {
+  attemptId: string;
+  examId: string;
+  idempotentReplay: boolean;
+  progress: { answeredCount: number; totalQuestions: number };
+}
+export interface StudyCoachQuizResult {
+  attemptId: string;
+  examId: string;
+  status: "SUBMITTED";
+  title: string;
+  submittedAt: string;
+  durationSeconds: number;
+  idempotentReplay: boolean;
+  totalQuestions: number;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  percentage: number;
+  score: number;
+  maxScore: number;
+  questions: Array<{
+    questionId: string;
+    order: number;
+    isCorrect: boolean;
+    selectedOptionIndexes: number[];
+    textAnswer: string | null;
+    correctAnswers: string[];
+    score: number;
+    maxScore: 1;
+    type: StudyCoachQuizQuestionType;
+    content: string;
+    options: Array<{ id: string; label: string; text: string }>;
+    conceptIds: string[];
+  }>;
+}
 export type StudyCoachQuizState = StudyCoachQuizAttempt | StudyCoachQuizResult;
 
-export type ConceptMasteryState = "NEW" | "NEEDS_SUPPORT" | "DEVELOPING" | "PROFICIENT" | "STRONG";
+export type ConceptMasteryState =
+  "NEW" | "NEEDS_SUPPORT" | "DEVELOPING" | "PROFICIENT" | "STRONG";
 export type AdaptiveDifficulty = "EASY" | "MEDIUM" | "HARD";
 export interface ConceptMasteryView {
   conceptId: string;
@@ -122,9 +245,47 @@ export interface LearningInsight {
   summary: string;
   strengths: Array<ConceptMasteryView & { reason: string }>;
   weakAreas: Array<ConceptMasteryView & { reason: string }>;
-  progress: Array<ConceptMasteryView & { direction: "IMPROVING" | "STABLE" | "DECLINING"; reason: string }>;
-  nextActions: Array<ConceptMasteryView & { actionType: InsightActionType; reason: string; priority: number }>;
+  progress: Array<
+    ConceptMasteryView & {
+      direction: "IMPROVING" | "STABLE" | "DECLINING";
+      reason: string;
+    }
+  >;
+  nextActions: Array<
+    ConceptMasteryView & {
+      actionType: InsightActionType;
+      reason: string;
+      priority: number;
+    }
+  >;
   mastery: ConceptMasteryView[];
-  quiz: { answeredCount: number; correctCount: number; incorrectCount: number; accuracy: number | null } & Record<string, unknown>;
+  quiz: {
+    answeredCount: number;
+    correctCount: number;
+    incorrectCount: number;
+    accuracy: number | null;
+  } & Record<string, unknown>;
   flashcards: { reviewCount: number } & Record<string, unknown>;
+}
+
+export interface StudyCoachQuizHistoryItem {
+  attemptId: string;
+  examId: string;
+  title: string;
+  document: { id: string; name: string };
+  submittedAt: string;
+  totalQuestions: number;
+  answeredCount: number;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  percentage: number;
+  durationSeconds: number;
+}
+export interface StudyCoachQuizExport {
+  examId: string;
+  title: string;
+  documentId: string;
+  exportedAt: string;
+  questions: Array<Omit<StudyCoachQuizQuestion, "answerState">>;
 }

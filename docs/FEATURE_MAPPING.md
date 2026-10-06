@@ -1,110 +1,93 @@
-# EStude Web-to-Mobile Feature Mapping
+# Ánh xạ chức năng học sinh Web → Mobile
 
-Tài liệu này là nguồn tham chiếu cho việc chuyển tính năng từ Web sang Mobile. Mobile không định nghĩa API nghiệp vụ mới; mọi dữ liệu và thao tác đều dùng lại endpoint hiện có dưới `/api/v1`.
+Phạm vi: các trang học sinh của `estude-frontend`. App chỉ đăng nhập và khôi phục phiên học sinh; tài khoản được nhà trường cấp, không có luồng tự đăng ký. Tất cả endpoint bên dưới nằm dưới `/api/v1`; mobile không định nghĩa API nghiệp vụ mới. Giao diện được chuyển thành màn hình native, danh sách thẻ, bộ lọc và điều hướng nội bộ thay cho URL trình duyệt.
 
-## Nguyên tắc điều hướng
+## Điều hướng và quyền
 
-Bottom navigation dành cho năm tác vụ có tần suất cao nhất: Trang chủ, Lớp học, Bài thi, Thông báo và Cá nhân. Trao đổi lớp học nằm trong menu mở rộng để giữ đủ năm tab trên màn hình nhỏ.
+Năm tab chính: Trang chủ, Lớp học, Bài thi, Thông báo, Cá nhân. Menu và lối tắt mở Chat lớp, Sổ điểm, Lộ trình học, Ôn tập và Study Coach. Chi tiết môn, bài thi, phân tích, bài luyện và tài liệu có ngăn xếp quay lại. Khi làm bài thi, app ẩn thanh tab và xác nhận trước khi rời màn hình.
 
-| Vai trò | Ưu tiên trên Trang chủ | Công cụ trong menu mở rộng |
-| --- | --- | --- |
-| Student | Lịch tuần, bài thi sắp tới và thông báo chưa đọc | Trao đổi lớp học, điểm/phân tích, học liệu, bảo mật |
-| Teacher | Tổng quan lớp, bài cần xử lý, kỳ thi sắp tới | Học sinh, học liệu, ngân hàng câu hỏi, thiết lập bài thi |
-| Admin | Chỉ số vận hành và cảnh báo | Người dùng, dữ liệu năm học, phân quyền, thiết lập hệ thống |
-| Parent | Hồ sơ và kết quả của con | Học sinh liên kết, kết quả, bảo mật |
+`StudentWorkspace` và `studentRouteFromUrl` ánh xạ các action URL của thông báo/lộ trình vào màn hình tương ứng, giữ class/subject/material context. Chỉ đường dẫn học sinh được hỗ trợ mới được mở; URL ngoài không điều khiển điều hướng. Đây là điều hướng nội bộ, chưa cấu hình Universal Links/App Links cấp hệ điều hành.
 
-## Ánh xạ API và UI
+`GET /permissions/me` được tải lại khi app hoạt động và định kỳ. Màn hình học tập dùng `learning.read`, Study Coach/lộ trình/ôn tập dùng `study.read`, thông báo dùng `notifications.read`. Backend tiếp tục kiểm tra quyền của từng request.
 
-### Xác thực và hồ sơ
+## Trang chủ, môn học và sổ điểm
 
-| Web/backend | Mobile |
-| --- | --- |
-| `POST /auth/{portal}/login` | Chọn không gian Student/Teacher/Parent/Admin trước khi đăng nhập |
-| `POST /auth/student/register` | Wizard đăng ký Student: thông tin cá nhân → tài khoản → xác nhận |
-| `POST /auth/{portal}/refresh-token` | Tự khôi phục phiên; access token lưu bằng SecureStore |
-| `GET /auth/me` | Header, cá nhân hóa vai trò và trang Cá nhân |
-| `PATCH /auth/profile` | Wizard hồ sơ: liên hệ → thông tin cá nhân → địa chỉ |
-| `POST`, `DELETE /auth/profile/avatar` | Chọn ảnh và xác nhận trước khi tải lên/xóa |
-| `GET /auth/sessions` | Card danh sách thiết bị thay cho bảng |
-| `DELETE /auth/{portal}/sessions/:id` | Action sheet xác nhận thu hồi phiên |
-| `POST /auth/{portal}/logout`, `logout-all` | Đăng xuất một hoặc mọi thiết bị |
-| `PATCH /auth/{portal}/change-password` | Wizard ba bước có chỉ báo độ mạnh mật khẩu |
+| Trang web                              | Màn hình mobile      | API chính / hành vi                                                                                                    |
+| -------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `/student`, `/student/dashboard`       | `HomeScreen`         | `/users/me/student-overview`, `/student/courses`, `/exams`, `/notifications/me`; môn học, kỳ thi, thông báo và lối tắt |
+| `/student/courses`                     | `CoursesScreen`      | `GET /student/courses`; danh sách/tìm kiếm môn của học sinh                                                            |
+| `/student/courses/:classId/:subjectId` | `CourseDetailScreen` | `GET /student/courses/:classId/:subjectId`; tổng quan, học liệu, bài thi, ôn tập và chat lớp                           |
+| Học liệu của môn                       | `CourseDetailScreen` | `GET /student/materials/:id/preview-url`, `/download-url`; xem bằng trình đọc, tải/chia sẻ file native                 |
+| `/student/grades`                      | `GradesScreen`       | `GET /gradebooks/students/me`; năm học, lớp, học kỳ/cả năm, điểm thành phần, mức đánh giá, điều chỉnh và nhận xét      |
 
-### Dashboard và học tập
+Điểm `0` được giữ nguyên; chưa đủ đánh giá không hiển thị thành `0`. Đánh giá Đạt/Chưa đạt và điểm số được trình bày theo contract backend. Thời khóa biểu mẫu trên frontend không được đưa vào dữ liệu production vì chưa có API.
 
-| Web/backend | Mobile |
-| --- | --- |
-| `GET /dashboard/overview` | Danh sách metric card dọc, cảnh báo và kỳ thi cho Teacher/Admin |
-| `GET /exams`, `GET /notifications/me` | Trang chủ Student: bài thi sắp tới, thông báo gần đây và badge chưa đọc |
-| Chưa có API thời khóa biểu/bài tập | Home hiển thị trạng thái chưa đồng bộ, không tạo dữ liệu giả; cần backend bổ sung contract lịch và deadline |
-| `GET /users/me/children` | Danh sách card học sinh liên kết cho Parent |
-| `GET /student/courses` | Card môn học, vạch màu mảnh theo môn |
-| `GET /student/courses/:classId/:subjectId` | Chi tiết môn theo danh sách topic dọc |
-| `GET /student/materials/:id/{preview-url,download-url}` | Xem trước hoặc tải học liệu từ action sheet |
-| `GET /teacher/assigned-classes` | Danh sách lớp giảng dạy, số học sinh và môn phụ trách |
-| `GET /teacher/assigned-classes/:id` | Tổng quan một lớp |
-| `GET /teacher/assigned-classes/:id/roster` | Danh sách học sinh dạng card, tìm kiếm cố định phía trên |
-| `GET /teacher/students` | Danh sách học sinh được quản lý |
+## Bài thi và ôn tập
 
-Backend chưa có endpoint thời khóa biểu. Lịch tuần trên Web hiện là dữ liệu giao diện mẫu, vì vậy Mobile không sao chép dữ liệu giả này vào luồng production.
+| Trang web / chức năng                       | Màn hình mobile              | API / hành vi                                                                                                                                                  |
+| ------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/student/exams`, `/student/exams/:id`      | `ExamsScreen`                | `GET /exams`, `/exams/:id`; tìm kiếm/lọc, lịch thi, cài đặt, mã truy cập, lượt hiện tại                                                                        |
+| `/student/attempts/:id`                     | Màn hình làm bài             | `POST /exams/:id/attempts`, `GET /exam-attempts/:id`, `PATCH /exam-attempts/:id/answer`; một/nhiều đáp án, tự luận, ảnh, đánh dấu câu, tự lưu                  |
+| Nộp bài / hết giờ                           | Màn hình làm bài             | `POST /exam-attempts/:id/submit`; gửi cả đáp án, khóa thao tác trùng, retry khi lỗi; hạn thi tính từ thời điểm tuyệt đối                                       |
+| `/student/attempts/:id/result`              | Kết quả bài thi              | Điểm, câu đúng/sai, tự luận chưa chấm, nhận xét và đáp án theo quyền công bố của bài thi                                                                       |
+| `/student/review`                           | `ExamReviewScreen`           | `/users/me/student-overview`; tìm kiếm/lọc lượt hoàn thành, ưu tiên bài cần củng cố, mở kết quả/phân tích                                                      |
+| `/student/attempts/:id/study`               | `StudyAnalysisScreen`        | `GET/POST /exam-attempts/:id/study-analysis`, `POST .../retry`; chỉ tạo phân tích mới khi GET trả 404                                                          |
+| Lý thuyết và hoạt động                      | `StudyAnalysisScreen`        | Các chủ đề, điểm yếu, nguồn/trang tài liệu, hồ sơ học tập, lộ trình gợi ý; `GET .../study-activity`, `POST .../materials/:id/open`, `POST .../views/:id/close` |
+| Phản hồi nội dung AI                        | Phân tích / bài luyện        | `POST .../study-analysis/feedback`; tổng quan, chẩn đoán điểm yếu, gợi ý ôn tập và từng câu hỏi                                                                |
+| `/student/study-coach/practice/:attemptId`  | Phân tích → `PracticeScreen` | `GET /study-practice-sets/:id`, `POST .../start`; chế độ dễ có gợi ý, khó có giới hạn thời gian                                                                |
+| Nộp/luyện lại/gợi ý                         | `PracticeScreen`             | `POST .../submit`, `POST .../retry`, **POST** `.../questions/:questionId/hint`; luyện lại câu sai hoặc vùng kiến thức                                          |
+| `/student/study-coach/practice-results/:id` | `PracticeResultScreen`       | `GET /study-practice-attempts/:id`; xem lượt đã nộp, đáp án/giải thích và lịch sử                                                                              |
 
-### Học liệu và nội dung lớp
+Bản nháp bài thi được tách theo học sinh và lượt làm, giữ giữa các lần mở lại và xóa sau khi nộp thành công. Native dùng file trong thư mục riêng của app; web dùng localStorage. Chế độ luyện khó sử dụng `startedAt`, tối thiểu 5 phút hoặc 2 phút/câu như frontend; hết giờ khóa đáp án và yêu cầu nộp bài. Câu hỏi bị giáo viên bác bỏ không được bắt đầu/luyện lại.
 
-| Backend | Mobile |
-| --- | --- |
-| `GET`, `POST /teacher/assigned-classes/:id/topics` | Timeline topic dọc; form tạo topic hai bước |
-| `PATCH`, `DELETE /teacher/class-topics/:id` | Action sheet trên từng topic |
-| `POST /teacher/class-topics/:id/materials/upload-url` | Chọn tệp → kiểm tra → tiến trình tải lên |
-| `GET`, `POST /teacher/material-library[/upload-url]` | Thư viện card có tìm kiếm và bộ lọc dạng bottom sheet |
-| `POST /teacher/material-library/assign` | Wizard chọn học liệu → lớp/môn → xác nhận |
-| `POST /teacher/materials/:id/confirm` | Tự gọi sau khi upload thành công |
-| `GET /teacher/materials/:id/{preview-url,download-url}` | Xem trước/tải xuống |
-| `DELETE /teacher/materials/:id` | Dialog xác nhận |
+Trình đọc tài liệu bên ngoài ghi nhận mở/đóng nhưng không suy đoán thời gian đọc chủ động. Các chỉ số hoạt động khác hiển thị theo dữ liệu backend.
 
-### Bài thi, câu hỏi và AI
+## Lộ trình học
 
-| Backend | Mobile |
-| --- | --- |
-| `GET /exams`, `GET /exams/:id` | Card bài thi và màn hình chi tiết |
-| `POST`, `PATCH /exams` | Wizard: thông tin → câu hỏi → lịch & cài đặt → xem lại |
-| `POST /exams/:id/publish`, `DELETE /exams/:id` | Action sheet có xác nhận |
-| `GET /exams/:id/submissions` | Card bài nộp, lọc bằng chips |
-| `POST /exams/:examId/attempts` | Mở phiên làm bài toàn màn hình |
-| `GET`, `PATCH /exam-attempts/:id/answer`, `POST /exam-attempts/:id/submit` | Một câu mỗi màn hình, tự lưu đáp án, hẹn giờ/nộp tự động, phóng to ảnh đề |
-| `POST`, `GET /exam-attempts/:id/study-analysis` | Phân tích theo section dọc |
-| `POST /study-practice-sets/:id/{submit,retry}` | Luyện tập theo từng câu |
-| `GET /study-practice-sets/:id/questions/:questionId/hint` | Hint dạng bottom sheet |
-| CRUD `/question-bank` và `move-topic` | Card câu hỏi; chọn nhiều bằng selection mode |
-| `/ai-questions/generate`, update, regenerate, approve, reject | Wizard tạo AI và hàng đợi duyệt dạng card |
-| `/ai-question-settings/{system,me}` | Form nhóm theo section |
-| `/teacher-settings/exam-defaults` | Cài đặt mặc định trong menu Teacher |
+| Trang web / chức năng                  | Mobile / API                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `/student/learning-plans`              | `LearningPlansScreen`; `GET /learning-plans/me`, tìm kiếm/lọc trạng thái, hạn và tiến độ                     |
+| `/student/learning-plans/:id`          | `LearningPlanDetailScreen`; `GET /learning-plans/:id`, nhiệm vụ/học liệu/lý thuyết/lịch sử                   |
+| Bắt đầu nhiệm vụ                       | `POST /learning-plans/:id/tasks/:taskId/start`; mở action URL đúng màn hình                                  |
+| Xác nhận đọc tài liệu                  | `POST .../tasks/:taskId/complete`; xác nhận trước khi hoàn thành                                             |
+| `/student/learning-plans/:id/practice` | Lộ trình → `PracticeScreen`; lộ trình theo học liệu yêu cầu hoàn thành nhiệm vụ MATERIAL trước khi luyện     |
+| Báo khó khăn / phản hồi giáo viên      | `POST .../tasks/:taskId/difficulty`, `GET .../support-requests`, `POST .../support-requests/:requestId/read` |
+| Theo dõi tiến bộ                       | `GET .../improvement`; baseline, đánh giá sau học/ghi nhớ, so sánh, nhận xét và mở bài thi/kết quả           |
 
-### Trao đổi lớp
+## AI Study Coach
 
-| Backend | Mobile |
-| --- | --- |
-| `GET /classes/:classId/chat/messages` | Lịch sử tin nhắn theo lớp |
-| Socket namespace `/class-chat` | `class:join`, `class:leave`, `class:message` dùng nguyên giao thức Web |
-| `POST /classes/:classId/chat/attachments/upload-url` | Đính kèm tệp theo luồng chọn → upload → gửi |
-| `GET /classes/chat/attachments/:id/url` | Mở ảnh/tệp đính kèm |
+| Trang web / chức năng                           | Mobile / API                                                                                                                                                                |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/student/study-coach`                          | `StudyCoachHomeScreen`; capabilities, thư viện có tìm kiếm/lọc/phân trang, tổng quan mastery, ôn tập bài thi                                                                |
+| Tải PDF                                         | `StudyCoachUploadScreen`; môn học, `POST /study-coach/materials/upload-url`, PUT signed URL, `POST .../:id/confirm`                                                         |
+| `/student/study-coach/materials/:id`            | `StudyCoachMaterialDetailScreen`; metadata, nguồn, process/reprocess/cancel, xóa tài liệu FAILED/CANCELLED với xác nhận                                                     |
+| `.../knowledge-map`                             | `StudyCoachKnowledgeMapScreen`; `GET .../knowledge-map`; chủ đề, khái niệm và quan hệ thể hiện bằng thẻ có thể mở rộng                                                      |
+| `.../flashcards`, `/student/review/flashcards`  | `FlashcardsScreen`; DUE/ALL, phạm vi tài liệu, lật thẻ/gợi ý/nguồn, đánh giá 1–4, lưu phiên và retry idempotent; `/study-coach/flashcards/:id/review`, `/sessions/complete` |
+| `.../quiz`, `/student/review/quiz`              | `StudyCoachQuizScreen`; danh sách, tiếp tục lượt, một/nhiều đáp án, đúng-sai, điền khuyết, đánh dấu, xác nhận đáp án/nộp bài, kết quả/lịch sử                               |
+| Xuất quiz                                       | `GET /study-coach/quizzes/:id/export`; tạo PDF chỉ gồm đề bằng Expo Print, chia sẻ native / in từ trình duyệt                                                               |
+| `.../mastery`, `/student/study-coach/mastery`   | `StudyCoachMasteryScreen`; `GET /study-coach/mastery`, bộ lọc trạng thái/tài liệu, bằng chứng và độ khó                                                                     |
+| `.../insights`, `/student/study-coach/insights` | `StudyCoachInsightsScreen`; phạm vi học sinh/tài liệu, tiếng Việt/Anh, tạo/tạo lại, polling, hành động mở đúng ngữ cảnh                                                     |
 
-### Quản trị
+Quiz dùng API start/attempt/answers/submit/history, không tự kết luận đúng/sai khi chưa nộp. Các client event ID được giữ khi retry. Flashcards và cờ câu quiz được lưu theo người dùng và ngữ cảnh tương ứng. Các tài liệu được tải đủ các trang backend, tránh bỏ sót khi thư viện có hơn 100 tài liệu.
 
-Các bảng nhiều cột trên Web đều chuyển thành card list có search, filter chips và action sheet trên Mobile.
+## Chat, thông báo và tài khoản
 
-- Người dùng: toàn bộ `/users`, import/export/template, trạng thái và vai trò.
-- Liên kết phụ huynh–học sinh: `/users/parent-student-links` và `/users/:parentId/children`.
-- Năm học, học kỳ, môn, lớp và thành phần điểm: `/academic-years`, `/terms`, `/subjects`, `/classes`, `/grade-components`.
-- Phân công giáo viên và sĩ số: `/subject-teacher-assignments`, `/classes/:id/teachers`, `/classes/:id/students`.
-- Phân quyền động: `/permissions/me`, `/catalog`, `/policy`, `/users`, `/groups`.
+| Chức năng                  | Mobile / API                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Chat lớp                   | `ChatScreen`; lịch sử trước/sau cursor, namespace `/class-chat`, join/leave/message/ack, loại trùng và sắp xếp tin |
+| Đính kèm                   | Tối đa 5 file, mỗi file 10 MB, kiểm tra loại file; signed upload URL và `/classes/chat/attachments/:id/url`        |
+| `/student/activity`        | `ActivityScreen`; `/notifications/me`, PATCH read, mở action URL; `/attendance/me` cho điểm danh                   |
+| Đăng nhập                  | `/auth/student/login`; tài khoản học sinh do nhà trường cấp, không hỗ trợ tự đăng ký                               |
+| Hồ sơ/avatar               | PATCH `/auth/profile` sửa email/điện thoại; POST/DELETE `/auth/profile/avatar`, kiểm tra ảnh tối đa 2 MB           |
+| Mật khẩu/thiết bị          | PATCH `/auth/student/change-password`; GET `/auth/sessions`, DELETE phiên; logout/logout-all                       |
+| `/student/forgot-password` | Hướng dẫn liên hệ nhà trường; backend chưa có API recovery, trang web hiện là luồng mô phỏng                       |
 
-Các form tạo/sửa dài phải dùng wizard, lưu trạng thái tạm giữa các bước và luôn có màn hình xem lại trước thao tác ghi dữ liệu.
+Token native lưu bằng SecureStore; web dùng sessionStorage. Refresh token theo portal, gộp request refresh đồng thời, thử lại request một lần; đăng xuất giữa lúc refresh không khôi phục phiên cũ.
 
-## Design tokens
+## Phạm vi còn cần xác nhận
 
-- Đồng bộ web: nền `#F4F8FC`, surface `#FFFFFF`, chữ chính `#12233F`, màu chủ đạo `#2269EF`.
-- Toàn bộ nội dung dùng Inter với đầy đủ weight và bộ ký tự tiếng Việt như phiên bản web.
-- Accent chỉ xuất hiện ở vạch 1–4 px, dot trạng thái, icon hoặc progress.
-- Card bo góc 24 px, shadow nhẹ; không dùng viền đóng hộp làm mặc định.
-- Section cách nhau bằng khoảng trắng lớn; nội dung liên tiếp dùng dashed divider màu `#E2E8F0`.
-- Typography dùng sans-serif hệ thống, tiêu đề ExtraBold/Bold, metadata Regular với màu muted.
+- Kiểm thử trên Android/iPhone thật, đặc biệt bàn phím, background/resume, file picker, tải/chia sẻ PDF, avatar và socket khi đổi mạng.
+- Universal Links/App Links và push notification hệ điều hành chưa thuộc lần chuyển đổi này; app có danh sách thông báo backend.
+- Thời khóa biểu và recovery cần backend. Các chức năng mới của giáo viên/admin/phụ huynh không nằm trong phạm vi migration học sinh.
+
+Kết quả kiểm tra cụ thể nằm trong [STUDENT_MIGRATION_QA.md](STUDENT_MIGRATION_QA.md).

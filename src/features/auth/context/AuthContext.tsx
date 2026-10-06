@@ -1,7 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { authApi } from "@/features/auth/api/auth-api";
 import { secureStorage } from "@/lib/storage";
+import { ApiError, configureApiSession } from "@/lib/api-client";
 import type { AuthPortal, AuthSession, LoginPayload, User } from "@/types/auth";
 
 interface AuthContextValue {
@@ -10,8 +19,11 @@ interface AuthContextValue {
   portal: AuthPortal | null;
   isRestoring: boolean;
   isSubmitting: boolean;
-  login: (portal: AuthPortal, payload: LoginPayload) => Promise<void>;
+  login: (payload: LoginPayload) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
+  updateUser: (user: User) => void;
+  clearSession: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -23,43 +35,74 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isRestoring, setIsRestoring] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const revision = useRef(0);
+
   const clearSession = useCallback(async () => {
+    revision.current += 1;
+    configureApiSession(null, null, null);
     setUser(null);
     setAccessToken(null);
     setPortal(null);
-    await Promise.all([secureStorage.clearAccessToken(), secureStorage.clearPortal()]);
+    await Promise.all([
+      secureStorage.clearAccessToken(),
+      secureStorage.clearPortal(),
+    ]);
   }, []);
 
   useEffect(() => {
-    async function restoreSession() {
-      const [savedToken, savedPortal] = await Promise.all([
-        secureStorage.getAccessToken(),
-        secureStorage.getPortal(),
-      ]);
-      if (!savedToken || !isAuthPortal(savedPortal)) {
-        setIsRestoring(false);
-        return;
-      }
+    configureApiSession(
+      accessToken,
+      portal
+        ? async () => {
+            const activeRevision = revision.current;
+            const session = await authApi.refresh(portal);
+            if (revision.current !== activeRevision)
+              throw new ApiError("Phiên đăng nhập đã thay đổi.", 401);
+            await secureStorage.setAccessToken(session.accessToken);
+            setAccessToken(session.accessToken);
+            return session.accessToken;
+          }
+        : null,
+      () => {
+        void clearSession();
+      },
+    );
+  }, [accessToken, portal, clearSession]);
 
+  useEffect(() => {
+    async function restoreSession() {
       try {
+        const [savedToken, savedPortal] = await Promise.all([
+          secureStorage.getAccessToken(),
+          secureStorage.getPortal(),
+        ]);
+        if (!savedToken) {
+          setIsRestoring(false);
+          return;
+        }
+
+        if (savedPortal !== "student")
+          throw new Error("Ứng dụng chỉ dành cho học sinh.");
+
         let restoredToken = savedToken;
         let savedUser: User;
         try {
           savedUser = await authApi.getCurrentUser(restoredToken);
-        } catch {
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 403) throw error;
           const refreshed = await authApi.refresh(savedPortal);
           restoredToken = refreshed.accessToken;
           await secureStorage.setAccessToken(restoredToken);
           savedUser = await authApi.getCurrentUser(restoredToken);
         }
-        if (portalForRole(savedUser.role) !== savedPortal) {
-          throw new Error("Stored portal does not match the authenticated user role.");
-        }
         setAccessToken(restoredToken);
         setPortal(savedPortal);
         setUser(savedUser);
       } catch {
-        await Promise.all([secureStorage.clearAccessToken(), secureStorage.clearPortal()]);
+        await Promise.all([
+          secureStorage.clearAccessToken(),
+          secureStorage.clearPortal(),
+        ]);
       } finally {
         setIsRestoring(false);
       }
@@ -68,19 +111,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void restoreSession();
   }, []);
 
-  const login = useCallback(async (selectedPortal: AuthPortal, payload: LoginPayload) => {
+  const login = useCallback(async (payload: LoginPayload) => {
+    revision.current += 1;
     setIsSubmitting(true);
     try {
-      const session: AuthSession = await authApi.login(selectedPortal, payload);
-      if (portalForRole(session.user.role) !== selectedPortal) {
-        throw new Error("Phiên đăng nhập không thuộc cổng tài khoản đã chọn.");
-      }
+      const session: AuthSession = await authApi.login(payload);
       await Promise.all([
         secureStorage.setAccessToken(session.accessToken),
-        secureStorage.setPortal(selectedPortal),
+        secureStorage.setPortal("student"),
       ]);
       setAccessToken(session.accessToken);
-      setPortal(selectedPortal);
+      setPortal("student");
       setUser(session.user);
     } finally {
       setIsSubmitting(false);
@@ -99,20 +140,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [accessToken, clearSession, portal]);
 
+  const logoutAll = useCallback(async () => {
+    if (!accessToken || !portal) return;
+    await authApi.logoutAll(portal, accessToken);
+    await clearSession();
+  }, [accessToken, portal, clearSession]);
+
   const value = useMemo(
-    () => ({ user, accessToken, portal, isRestoring, isSubmitting, login, logout }),
-    [accessToken, isRestoring, isSubmitting, login, logout, portal, user],
+    () => ({
+      user,
+      accessToken,
+      portal,
+      isRestoring,
+      isSubmitting,
+      login,
+      logout,
+      logoutAll,
+      updateUser: setUser,
+      clearSession,
+    }),
+    [
+      accessToken,
+      isRestoring,
+      isSubmitting,
+      login,
+      logout,
+      logoutAll,
+      clearSession,
+      portal,
+      user,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-function isAuthPortal(value: string | null): value is AuthPortal {
-  return value === "admin" || value === "teacher" || value === "student" || value === "parent";
-}
-
-function portalForRole(role: User["role"]): AuthPortal {
-  return role.toLowerCase() as AuthPortal;
 }
 
 export function useAuth() {

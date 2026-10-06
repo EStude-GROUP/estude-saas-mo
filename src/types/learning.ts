@@ -66,7 +66,13 @@ export interface StudentCourseTopic {
 
 export interface StudentCourseDetail extends StudentCourse {
   enrollment: { joinedAt: string };
-  academicYear: { id: string; name: string; startsAt: string; endsAt: string; status: string } | null;
+  academicYear: {
+    id: string;
+    name: string;
+    startsAt: string;
+    endsAt: string;
+    status: string;
+  } | null;
   studentCount: number;
   topics: StudentCourseTopic[];
 }
@@ -83,8 +89,21 @@ export interface DashboardOverview {
   role: Extract<UserRole, "ADMIN" | "TEACHER">;
   academicContext: { academicYear: string | null; term: string | null };
   metrics: DashboardMetric[];
-  attention: Array<{ key: string; title: string; description: string; count: number; severity: "info" | "warning" | "critical" }>;
-  upcomingExams: Array<{ id: string; title: string; subjectName: string; className: string; startsAt: string; endsAt: string }>;
+  attention: Array<{
+    key: string;
+    title: string;
+    description: string;
+    count: number;
+    severity: "info" | "warning" | "critical";
+  }>;
+  upcomingExams: Array<{
+    id: string;
+    title: string;
+    subjectName: string;
+    className: string;
+    startsAt: string;
+    endsAt: string;
+  }>;
 }
 
 export interface StudentOverview {
@@ -96,14 +115,31 @@ export interface StudentOverview {
     averagePercentage: number | null;
     warningCount: number;
   };
-  subjectResults: Array<{ subjectId: string; subjectCode: string; subjectName: string; examCount: number; averagePercentage: number | null }>;
-  examResults: Array<{ id: string; examId: string; title: string; subjectName: string; className: string; status: string; percentage: number | null; submittedAt: string | null }>;
+  subjectResults: Array<{
+    subjectId: string;
+    subjectCode: string;
+    subjectName: string;
+    examCount: number;
+    averagePercentage: number | null;
+  }>;
+  examResults: Array<{
+    id: string;
+    examId: string;
+    title: string;
+    subjectName: string;
+    className: string;
+    status: string;
+    percentage: number | null;
+    submittedAt: string | null;
+  }>;
 }
 
 export type ExamStatus = "DRAFT" | "SCHEDULED" | "ONGOING" | "ENDED";
-export type StudentExamStatus = "UPCOMING" | "AVAILABLE" | "IN_PROGRESS" | "SUBMITTED" | "ENDED";
+export type StudentExamStatus =
+  "UPCOMING" | "AVAILABLE" | "IN_PROGRESS" | "SUBMITTED" | "ENDED";
 export type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
-export type ExamQuestionType = "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE" | "ESSAY";
+export type ExamQuestionType =
+  "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE" | "ESSAY";
 
 export interface ExamAnswer {
   questionId: string;
@@ -127,6 +163,7 @@ export interface ExamQuestion {
     content: string;
     imageUrl?: string | null;
     imageEnabled?: boolean;
+    correctOptionIds?: string[];
     type: ExamQuestionType;
     options: ExamQuestionOption[];
   } | null;
@@ -184,6 +221,7 @@ export interface ExamAttempt {
   correctCount: number | null;
   durationSeconds: number | null;
   examCode: string | null;
+  teacherReview?: { comment: string; status: "DRAFT" | "PUBLISHED" } | null;
 }
 
 export interface ExamAttemptDetail extends ExamAttempt {
@@ -202,9 +240,17 @@ export interface AttendanceRecord {
   subject?: { id: string; name: string } | null;
 }
 export interface AttendanceRoster {
-  students: Array<Pick<User, "id" | "fullName" | "accountName" | "avatarUrl" | "status"> & { attendance: AttendanceRecord | null }>;
+  students: Array<
+    Pick<User, "id" | "fullName" | "accountName" | "avatarUrl" | "status"> & {
+      attendance: AttendanceRecord | null;
+    }
+  >;
 }
 export interface PortalNotification {
+  actionUrl?: string | null;
+  examId?: string | null;
+  classId?: string | null;
+  subjectId?: string | null;
   id: string;
   senderName: string;
   title: string;
@@ -215,7 +261,14 @@ export interface PortalNotification {
 }
 export interface ParentEngagementOverview {
   attendance: AttendanceRecord[];
-  upcomingExams: Array<{ id: string; title: string; subjectName: string; className: string; startsAt: string; endsAt: string }>;
+  upcomingExams: Array<{
+    id: string;
+    title: string;
+    subjectName: string;
+    className: string;
+    startsAt: string;
+    endsAt: string;
+  }>;
   notifications: PortalNotification[];
 }
 
