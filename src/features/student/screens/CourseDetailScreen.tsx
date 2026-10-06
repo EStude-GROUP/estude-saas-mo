@@ -105,6 +105,7 @@ export function CourseDetailScreen({
         {tab === "lessons" && state.data && accessToken ? (
           <CourseContentScreen
             embedded
+            onNavigate={onNavigate}
             course={state.data.course}
             accessToken={accessToken}
             onBack={onBack}

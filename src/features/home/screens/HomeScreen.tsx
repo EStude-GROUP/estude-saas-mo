@@ -12,6 +12,8 @@ import { DashedDivider } from "@/components/ui/DashedDivider";
 import { ScreenState } from "@/components/ui/ScreenState";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { learningApi } from "@/features/learning/api/learning-api";
+import { useStudentNotifications } from "@/features/engagement/context/StudentNotifications";
+import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { colors } from "@/theme/colors";
 import type {
@@ -83,10 +85,8 @@ function StudentHome({
     () => learningApi.getExams(accessToken),
     [accessToken],
   );
-  const notifications = useAsyncData(
-    () => learningApi.getNotifications(accessToken),
-    [accessToken],
-  );
+  const notifications = useStudentNotifications();
+  const notificationAction = useAsyncAction();
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
   const week = weekDays(new Date());
   const unreadCount =
@@ -129,6 +129,7 @@ function StudentHome({
               {(
                 [
                   { screen: "courses", label: "Môn học" },
+                  { screen: "assignments", label: "Bài tập" },
                   { screen: "study-coach", label: "AI Study Coach" },
                   { screen: "plans", label: "Lộ trình học" },
                   { screen: "grades", label: "Sổ điểm" },
@@ -261,6 +262,11 @@ function StudentHome({
               onRetry={() => void exams.reload()}
             />
           ) : null}
+          {notificationAction.error ? (
+            <Text accessibilityRole="alert" className="text-sm text-red-700">
+              {notificationAction.error}
+            </Text>
+          ) : null}
           {notifications.error ? (
             <InlineError
               title="Không thể tải thông báo"
@@ -302,7 +308,14 @@ function StudentHome({
                 <HomeNotificationCard
                   key={item.id}
                   item={item}
-                  onPress={onOpenNotifications}
+                  onPress={() => {
+                    if (!notificationAction.busy)
+                      void notificationAction.run(() =>
+                        notifications.open(item, onNavigate, {
+                          screen: "activity",
+                        }),
+                      );
+                  }}
                 />
               ))}
             </ScrollView>

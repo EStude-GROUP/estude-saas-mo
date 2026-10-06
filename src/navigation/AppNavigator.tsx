@@ -1,3 +1,4 @@
+import { AssignmentsScreen } from "@/features/learning/screens/AssignmentsScreen";
 import { useEffect, useState } from "react";
 import {
   BackHandler,
@@ -11,6 +12,7 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SplashScreen } from "@/features/auth/screens/SplashScreen";
+import { FirstLoginSetupModal } from "@/features/auth/screens/FirstLoginSetupModal";
 import { LoginScreen } from "@/features/auth/screens/LoginScreen";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { HomeScreen } from "@/features/home/screens/HomeScreen";
@@ -22,6 +24,7 @@ import { EditProfileScreen } from "@/features/profile/screens/EditProfileScreen"
 import { ChangePasswordScreen } from "@/features/profile/screens/ChangePasswordScreen";
 import { ProfileScreen } from "@/features/profile/screens/ProfileScreen";
 import { ActivityScreen } from "@/features/engagement/screens/ActivityScreen";
+import { StudyReviewReminder } from "@/features/engagement/components/StudyReviewReminder";
 import { FlashcardsScreen } from "@/features/study-coach/screens/FlashcardsScreen";
 import { StudyCoachQuizScreen } from "@/features/study-coach/screens/StudyCoachQuizScreen";
 import { StudyCoachHomeScreen } from "@/features/study-coach/screens/StudyCoachHomeScreen";
@@ -37,6 +40,7 @@ import type { StudentNavigate, StudentRoute } from "./student-routes";
 import type { UserRole } from "@/types/auth";
 
 type TabName =
+  | "assignments"
   | "calendar"
   | "grades"
   | "plans"
@@ -94,9 +98,17 @@ export function AppNavigator() {
   const goBack = () => setStudentRoutes((current) => current.slice(0, -1));
   const navigateStudent: StudentNavigate = (next) => {
     if (
-      ["activity", "courses", "exams", "calendar", "study-coach"].includes(
-        next.screen,
-      )
+      [
+        "home",
+        "profile",
+        "activity",
+        "courses",
+        "exams",
+        "calendar",
+        "study-coach",
+        "assignments",
+      ].includes(next.screen) &&
+      !(next.screen === "assignments" && next.lessonId)
     ) {
       setStudentRoutes([]);
       setActiveTab(next.screen as TabName);
@@ -149,6 +161,7 @@ export function AppNavigator() {
 
   if (isRestoring) return <SplashScreen />;
   if (!user) return <LoginScreen />;
+  if (user.requiresFirstLoginSetup) return <FirstLoginSetupModal />;
 
   const openMenu = () => setMenuOpen(true);
   const displayedTab =
@@ -157,6 +170,22 @@ export function AppNavigator() {
       : activeTab;
   return (
     <View className="flex-1 bg-canvas">
+      <StudyReviewReminder
+        key={user.id}
+        blocked={
+          examMode ||
+          menuOpen ||
+          Boolean(profilePanel) ||
+          [
+            "exam",
+            "attempt",
+            "practice",
+            "plan-practice",
+            "study-quiz",
+          ].includes(route?.screen ?? displayedTab)
+        }
+        onNavigate={navigateStudent}
+      />
       <StudentAccess screen={route?.screen ?? displayedTab}>
         {profilePanel === "edit" ? (
           <EditProfileScreen onBack={() => setProfilePanel(null)} />
@@ -188,6 +217,7 @@ export function AppNavigator() {
             ) : null}
             {displayedTab === "courses" ? (
               <CoursesScreen
+                onNavigate={navigateStudent}
                 onOpenCourse={(classId, subjectId) =>
                   navigateStudent({ screen: "course", classId, subjectId })
                 }
@@ -201,8 +231,14 @@ export function AppNavigator() {
                 }
               />
             ) : null}
+            {displayedTab === "assignments" ? (
+              <AssignmentsScreen onNavigate={navigateStudent} />
+            ) : null}
             {displayedTab === "calendar" ? (
               <CalendarScreen
+                onOpenAssignment={(assignmentId) =>
+                  navigateStudent({ screen: "assignment", assignmentId })
+                }
                 onOpenExam={(examId) =>
                   navigateStudent({ screen: "exam", examId })
                 }
@@ -400,6 +436,7 @@ const menuByRole: Record<
   Array<{ icon: keyof typeof Feather.glyphMap; label: string; target: TabName }>
 > = {
   STUDENT: [
+    { icon: "file-text", label: "Bài tập của tôi", target: "assignments" },
     { icon: "calendar", label: "Lịch học tập", target: "calendar" },
     { icon: "cpu", label: "AI Study Coach", target: "study-coach" },
     { icon: "help-circle", label: "Quiz AI Study Coach", target: "study-quiz" },

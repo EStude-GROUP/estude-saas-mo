@@ -1,3 +1,4 @@
+import { studyActivityReviewSections } from "@/lib/study-activity-review";
 import { useState } from "react";
 import { View } from "react-native";
 import { AppCard } from "@/components/ui/AppCard";
@@ -353,9 +354,18 @@ export function StudyAnalysisScreen({
                     <Text className="text-lg font-bold text-ink">
                       Nhận xét quá trình học
                     </Text>
-                    <Text className="mt-3 text-sm leading-7 text-muted">
-                      {activity.data.activityReview.comment}
-                    </Text>
+                    {studyActivityReviewSections(
+                      activity.data.activityReview.comment,
+                    ).map((section) => (
+                      <View key={section.label} className="mt-3">
+                        <Text className={`text-sm font-bold ${section.tone}`}>
+                          {section.label}
+                        </Text>
+                        <Text className="mt-1 text-sm leading-7 text-muted">
+                          {section.content}
+                        </Text>
+                      </View>
+                    ))}
                   </AppCard>
                 ) : null}
                 <Text className="text-lg font-bold text-ink">

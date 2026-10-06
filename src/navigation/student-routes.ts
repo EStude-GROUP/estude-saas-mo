@@ -1,4 +1,9 @@
 export type StudentRoute =
+  | { screen: "home" }
+  | { screen: "profile" }
+  | { screen: "assignments"; lessonId?: string }
+  | { screen: "assignment"; assignmentId: string; history?: boolean }
+  | { screen: "plan-practice"; planId: string }
   | {
       screen: "course";
       classId: string;
@@ -38,6 +43,7 @@ export type StudentNavigate = (route: StudentRoute) => void;
 export function studentRouteFromUrl(
   value: string | null | undefined,
 ): StudentRoute | null {
+  if (value === "/student" || value === "/student/") return { screen: "home" };
   if (!value?.startsWith("/student/")) return null;
   try {
     const url = new URL(value, "https://estude.invalid");
@@ -57,6 +63,20 @@ export function studentRouteFromUrl(
         subjectId: action,
         materialId: url.searchParams.get("materialId") ?? undefined,
       };
+    if (area === "assignments" && id && parts.length === 3)
+      return {
+        screen: "assignment",
+        assignmentId: id,
+        history: url.searchParams.get("history") === "1",
+      };
+    if (area === "assignments" && parts.length === 2)
+      return {
+        screen: "assignments",
+        lessonId: url.searchParams.get("lessonId") ?? undefined,
+      };
+    if (area === "settings" && id === "sessions" && parts.length === 3)
+      return { screen: "profile" };
+    if (area === "dashboard" && parts.length === 2) return { screen: "home" };
     if (area === "exams" && id && parts.length === 3)
       return { screen: "exam", examId: id };
     if (
@@ -74,12 +94,26 @@ export function studentRouteFromUrl(
       id &&
       (parts.length === 3 || (parts.length === 4 && action === "practice"))
     )
-      return { screen: "plan", planId: id };
-    if (area === "study-coach" && id === "practice-results" && action)
+      return {
+        screen: action === "practice" ? "plan-practice" : "plan",
+        planId: id,
+      };
+    if (
+      area === "study-coach" &&
+      id === "practice-results" &&
+      action &&
+      parts.length === 4
+    )
       return { screen: "practice-result", practiceAttemptId: action };
-    if (area === "study-coach" && id === "practice" && action)
+    if (
+      area === "study-coach" &&
+      id === "practice" &&
+      action &&
+      parts.length === 4
+    )
       return { screen: "analysis", attemptId: action };
     if (area === "study-coach" && id === "materials" && action) {
+      if (parts.length > 5) return null;
       const screen = parts[4];
       if (
         screen === "knowledge-map" ||
@@ -92,14 +126,24 @@ export function studentRouteFromUrl(
           screen: screen === "quiz" ? "study-quiz" : screen,
           materialId: action,
         };
-      return { screen: "study-material", materialId: action };
+      return parts.length === 4
+        ? { screen: "study-material", materialId: action }
+        : null;
     }
-    if (area === "review" && (id === "quiz" || id === "flashcards"))
+    if (
+      area === "review" &&
+      parts.length === 3 &&
+      (id === "quiz" || id === "flashcards")
+    )
       return {
         screen: id === "quiz" ? "study-quiz" : "flashcards",
         materialId: url.searchParams.get("documentId") ?? undefined,
       };
-    if (area === "study-coach" && (id === "mastery" || id === "insights"))
+    if (
+      area === "study-coach" &&
+      parts.length === 3 &&
+      (id === "mastery" || id === "insights")
+    )
       return {
         screen: id,
         materialId: url.searchParams.get("documentId") ?? undefined,

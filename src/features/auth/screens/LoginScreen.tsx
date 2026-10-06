@@ -1,3 +1,4 @@
+import { PasswordRecoveryScreen } from "./PasswordRecoveryScreen";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
@@ -37,21 +38,7 @@ export function LoginScreen() {
   }
 
   if (mode === "recovery")
-    return (
-      <Screen scrollable className="px-6 pb-10 pt-6">
-        <AppButton
-          label="← Đăng nhập"
-          variant="ghost"
-          onPress={() => setMode("login")}
-        />
-        <Text className="mt-8 text-3xl font-bold text-ink">Quên mật khẩu</Text>
-        <Text className="mt-4 text-base leading-7 text-muted">
-          Liên hệ giáo viên hoặc quản trị viên của trường để được đặt lại mật
-          khẩu tài khoản EStude. Hệ thống hiện chưa hỗ trợ tự khôi phục mật khẩu
-          qua email.
-        </Text>
-      </Screen>
-    );
+    return <PasswordRecoveryScreen onBack={() => setMode("login")} />;
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}

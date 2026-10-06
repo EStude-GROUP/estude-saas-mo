@@ -1,11 +1,10 @@
-import { apiRequest } from "@/lib/api-client";
+import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
   AssignmentAttempt,
   StudentAssignmentDetail,
   SubmissionFile,
 } from "@/types/assignment";
 
-// API foundation only. Native Assignment screens/submission UX are explicitly deferred.
 export const assignmentApi = {
   list: (accessToken: string, lessonId?: string) =>
     apiRequest<{ assignments: StudentAssignmentDetail[]; serverNow: string }>(
@@ -61,3 +60,17 @@ export const assignmentApi = {
       { accessToken },
     ),
 };
+
+export async function loadAssignmentDetail(
+  accessToken: string,
+  id: string,
+  history = false,
+) {
+  if (history) return assignmentApi.detail(accessToken, id, true);
+  try {
+    return await assignmentApi.detail(accessToken, id);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    return assignmentApi.detail(accessToken, id, true);
+  }
+}

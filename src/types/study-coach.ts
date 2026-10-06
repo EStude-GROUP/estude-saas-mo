@@ -18,6 +18,12 @@ export interface StudyCoachMaterial {
   version: number;
   pageCount: number | null;
   readyForStudy: boolean;
+  generation: {
+    jobId: string;
+    status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED";
+    version: number;
+    updatedAt: string;
+  } | null;
   failureCode: string | null;
   processedAt: string | null;
   createdAt: string;

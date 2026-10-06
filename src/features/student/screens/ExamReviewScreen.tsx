@@ -14,6 +14,8 @@ import {
 } from "@/features/student/components/StudentUI";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import type { StudentNavigate } from "@/navigation/student-routes";
+import { studentReviewAttempts } from "../student-view";
+import { toVietnameseSubjectName } from "@/lib/subject-localization";
 
 export function ExamReviewScreen({
   onBack,
@@ -30,17 +32,13 @@ export function ExamReviewScreen({
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("all");
   const [priority, setPriority] = useState("all");
-  const items =
-    state.data?.examResults.filter(
-      (item) =>
-        item.status === "SUBMITTED" &&
-        (subject === "all" || item.subjectName === subject) &&
-        `${item.title} ${item.subjectName}`
-          .toLocaleLowerCase("vi")
-          .includes(query.toLocaleLowerCase("vi")) &&
-        (priority !== "support" ||
-          (item.percentage != null && item.percentage < 50)),
-    ) ?? [];
+  const reviewable = studentReviewAttempts(state.data?.examResults ?? []);
+  const items = studentReviewAttempts(
+    state.data?.examResults ?? [],
+    query,
+    subject,
+    priority,
+  );
   return (
     <StudentPage
       title="Ôn tập bài kiểm tra"
@@ -74,8 +72,13 @@ export function ExamReviewScreen({
           items={[
             { id: "all", label: "Tất cả" },
             ...Array.from(
-              new Set(state.data?.examResults.map((item) => item.subjectName)),
-            ).map((name) => ({ id: name, label: name })),
+              new Map(
+                reviewable.map((item) => [item.subjectId, item]),
+              ).values(),
+            ).map((item) => ({
+              id: item.subjectId,
+              label: toVietnameseSubjectName(item.subjectName),
+            })),
           ]}
         />
         <Chips
@@ -85,11 +88,14 @@ export function ExamReviewScreen({
           items={[
             { id: "all", label: "Tất cả" },
             { id: "support", label: "Cần củng cố" },
+            { id: "optional", label: "Gợi ý ôn thêm" },
           ]}
         />
         <AppCard className="p-5">
           <Text className="text-base font-bold text-ink">
-            {state.data?.summary.completedExamCount ?? 0} bài đã hoàn thành
+            {reviewable.length} bài cần ôn ·{" "}
+            {reviewable.filter((item) => item.percentage! < 50).length} bài cần
+            củng cố
           </Text>
           <Text className="mt-2 text-sm text-muted">
             Kết quả trung bình:{" "}
@@ -101,10 +107,17 @@ export function ExamReviewScreen({
         {items.map((item) => (
           <AppCard key={item.id} className="p-5">
             <Text className="text-xs font-bold text-brand-700">
-              {item.subjectName} · {item.className}
+              {toVietnameseSubjectName(item.subjectName)} · {item.className}
             </Text>
             <Text className="mt-2 text-lg font-bold text-ink">
               {item.title}
+            </Text>
+            <Text className="mt-2 text-sm font-semibold text-brand-700">
+              {item.percentage! < 30
+                ? "Ưu tiên cao"
+                : item.percentage! < 50
+                  ? "Cần củng cố"
+                  : "Gợi ý ôn thêm"}
             </Text>
             <Text className="mt-2 text-sm text-muted">
               {item.percentage == null

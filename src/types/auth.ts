@@ -21,6 +21,8 @@ export interface User {
   assignedClasses?: Array<{ id: string; code: string; name: string }>;
   createdAt: string;
   updatedAt?: string;
+  requiresFirstLoginSetup?: boolean;
+  emailVerifiedAt?: string | null;
   lastLoginAt: string | null;
 }
 
@@ -56,3 +58,15 @@ interface ApiFailure {
 }
 
 export type ApiEnvelope<T> = ApiSuccess<T> | ApiFailure;
+
+export interface OtpChallenge {
+  challengeId: string;
+  expiresIn: number;
+  retryAfter: number;
+}
+export interface ResetPasswordPayload {
+  challengeId: string;
+  code: string;
+  newPassword: string;
+  confirmNewPassword: string;
+}

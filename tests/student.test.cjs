@@ -219,3 +219,471 @@ test('merged learning API preserves local chat pagination and file attachments',
   assert.equal(calls[2].url.pathname, '/api/v1/classes/chat/attachments/attachment%2F1/url');
   assert.equal(calls[2].url.searchParams.get('preview'), 'true');
 });
+
+test("email OTP recovery stays public; first-login verification is authenticated and binds the submitted email", async () => {
+  const { context, load } = sandbox();
+  const calls = [];
+  context.fetch = async (url, options) => {
+    calls.push({
+      path: new URL(url).pathname,
+      method: options.method,
+      authorization: options.headers.Authorization,
+      body: JSON.parse(options.body),
+    });
+    return response({
+      challengeId: "507f1f77bcf86cd799439011",
+      expiresIn: 600,
+      retryAfter: 60,
+    });
+  };
+  const auth = load("@/features/auth/api/auth-api").authApi;
+  const payload = {
+    challengeId: "507f1f77bcf86cd799439011",
+    code: "123456",
+    newPassword: "New@12345",
+    confirmNewPassword: "New@12345",
+  };
+  await auth.requestPasswordReset("student.one");
+  await auth.resetPassword(payload);
+  await auth.requestFirstLoginOtp("student-token", "new@example.test");
+  await auth.completeFirstLogin("student-token", {
+    ...payload,
+    email: "new@example.test",
+  });
+  assert.deepEqual(
+    calls.map((call) => call.path),
+    [
+      "/api/v1/auth/student/password-reset/request",
+      "/api/v1/auth/student/password-reset/confirm",
+      "/api/v1/auth/student/first-login/request-otp",
+      "/api/v1/auth/student/first-login/complete",
+    ],
+  );
+  assert.equal(
+    calls.every((call) => call.method === "POST"),
+    true,
+  );
+  assert.equal(calls[0].authorization, undefined);
+  assert.equal(calls[1].authorization, undefined);
+  assert.equal(calls[2].authorization, "Bearer student-token");
+  assert.equal(calls[3].authorization, "Bearer student-token");
+  assert.deepEqual(calls[0].body, { accountName: "student.one" });
+  assert.deepEqual(calls[1].body, payload);
+  assert.deepEqual(calls[2].body, { email: "new@example.test" });
+  assert.deepEqual(calls[3].body, { ...payload, email: "new@example.test" });
+  context.fetch = async () => response(null, 400);
+  await assert.rejects(
+    auth.resetPassword(payload),
+    (error) => error.status === 400,
+  );
+});
+
+test("student links preserve assignment lesson/history and material-plan practice; unsupported suffixes stay blocked", () => {
+  const { studentRouteFromUrl: route } = sandbox().load(
+    "@/navigation/student-routes",
+  );
+  assert.equal(route("/student").screen, "home");
+  assert.equal(route("/student/assignments?lessonId=l%201").lessonId, "l 1");
+  assert.equal(route("/student/assignments/a?history=1").history, true);
+  assert.equal(
+    route("/student/learning-plans/p/practice").screen,
+    "plan-practice",
+  );
+  assert.equal(route("/student/settings/sessions").screen, "profile");
+  for (const value of [
+    "/student/assignments/a/delete",
+    "/student/study-coach/materials/d/quiz/more",
+    "/student/study-coach/materials/d/unknown",
+    "/student/review/quiz/more",
+    "/student/courses/c/%2F",
+    "/student/study-coach/practice/a/more",
+  ])
+    assert.equal(route(value), null);
+});
+test("review selects the best published attempt per exam, excludes perfect/ungraded and searches Vietnamese without accents", () => {
+  const { studentReviewAttempts: review } = sandbox().load(
+    "@/features/student/student-view",
+  );
+  const item = (id, examId, percentage, extra = {}) => ({
+    id,
+    examId,
+    percentage,
+    status: "SUBMITTED",
+    title: "Kiểm tra",
+    subjectId: "math",
+    subjectName: "Mathematics",
+    className: "10A1",
+    termName: "Học kỳ 1",
+    submittedAt: "2026-10-06T00:00:00Z",
+    ...extra,
+  });
+  const data = [
+    item("old", "exam", 20),
+    item("best", "exam", 80),
+    item("perfect", "p", 100),
+    item("ungraded", "u", null),
+    item("low", "l", 25),
+    item("active", "a", 10, { status: "IN_PROGRESS" }),
+    item("other", "o", 40, {
+      subjectId: "literature",
+      subjectName: "Literature",
+    }),
+  ];
+  assert.deepEqual(
+    Array.from(review(data), (i) => i.id),
+    ["low", "other", "best"],
+  );
+  assert.deepEqual(
+    Array.from(review(data, "toan hoc", "math"), (i) => i.id),
+    ["low", "best"],
+  );
+  assert.deepEqual(
+    Array.from(review(data, "hoc ky 1", "all", "support"), (i) => i.id),
+    ["low", "other"],
+  );
+});
+test("server continuation and history flags override an available exam or in-progress attempt", () => {
+  const { canStartStudentExam: start, canResumeAttempt: resume } =
+    sandbox().load("@/features/learning/exam-view");
+  assert.equal(
+    start({ status: "PUBLISHED", studentStatus: "AVAILABLE", canStart: false }),
+    false,
+  );
+  assert.equal(start({ status: "ARCHIVED", canStart: true }), false);
+  assert.equal(
+    start({ status: "PUBLISHED", canStart: true, historyOnly: true }),
+    false,
+  );
+  assert.equal(
+    start({ status: "PUBLISHED", studentStatus: "AVAILABLE" }),
+    true,
+  );
+  assert.equal(resume({ status: "IN_PROGRESS", canResume: false }), false);
+  assert.equal(resume({ status: "IN_PROGRESS", reviewRequired: true }), false);
+  assert.equal(resume({ status: "SUBMITTED", canResume: true }), false);
+  assert.equal(
+    resume({ status: "IN_PROGRESS", historyOnly: true, canResume: true }),
+    true,
+  );
+});
+test("exam drafts cannot replace newer server answers or bring removed questions back", () => {
+  const { restoreExamAnswers: restore } = sandbox().load(
+    "@/features/learning/exam-view",
+  );
+  const server = [{ questionId: "q", clientSequence: 5, essayText: "server" }];
+  assert.equal(
+    restore(
+      server,
+      [{ questionId: "q", clientSequence: 4, essayText: "old" }],
+      new Set(["q"]),
+    ).q.essayText,
+    "server",
+  );
+  assert.equal(
+    restore(
+      server,
+      [{ questionId: "q", clientSequence: 5, essayText: "tie" }],
+      new Set(["q"]),
+    ).q.essayText,
+    "server",
+  );
+  assert.equal(
+    restore(
+      server,
+      [{ questionId: "q", clientSequence: 6, essayText: "new" }],
+      new Set(["q"]),
+    ).q.essayText,
+    "new",
+  );
+  assert.deepEqual(
+    Object.keys(restore(server, [{ questionId: "removed" }], new Set(["q"]))),
+    ["q"],
+  );
+});
+test("autosave skips obsolete queued values, preserves monotonic sequences and serializes writes", async () => {
+  const { ExamAnswerSync } = sandbox().load(
+    "@/features/learning/exam-answer-sync",
+  );
+  const saved = [];
+  let release;
+  let inflight = 0;
+  let maxInflight = 0;
+  const sync = new ExamAnswerSync(
+    async (answer) => {
+      inflight++;
+      maxInflight = Math.max(maxInflight, inflight);
+      saved.push(answer);
+      if (saved.length === 1)
+        await new Promise((resolve) => {
+          release = resolve;
+        });
+      inflight--;
+    },
+    () => {},
+    (error) => {
+      throw error;
+    },
+  );
+  sync.seed([{ questionId: "q", clientSequence: 7 }]);
+  assert.equal(
+    sync.enqueue({ questionId: "q", essayText: "first" }).clientSequence,
+    8,
+  );
+  const first = sync.flush();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  sync.enqueue({ questionId: "q", essayText: "obsolete" });
+  const second = sync.flush();
+  sync.enqueue({ questionId: "q", essayText: "latest" });
+  const third = sync.flush();
+  release();
+  await Promise.all([first, second, third]);
+  assert.deepEqual(
+    saved.map((answer) => [answer.essayText, answer.clientSequence]),
+    [
+      ["first", 8],
+      ["latest", 10],
+    ],
+  );
+  assert.equal(maxInflight, 1);
+});
+test("failed autosave remains retryable; sealing or leaving an attempt blocks queued writes", async () => {
+  const { ExamAnswerSync } = sandbox().load(
+    "@/features/learning/exam-answer-sync",
+  );
+  let calls = 0;
+  let failures = 0;
+  const busy = [];
+  const sync = new ExamAnswerSync(
+    async () => {
+      if (++calls === 1) throw new Error("offline");
+    },
+    (value) => busy.push(value),
+    () => failures++,
+  );
+  sync.enqueue({ questionId: "q" });
+  await sync.flush();
+  assert.equal(busy.at(-1), true);
+  await sync.flush();
+  assert.equal(busy.at(-1), false);
+  assert.equal(failures, 1);
+  sync.enqueue({ questionId: "q" });
+  const waiting = sync.flush();
+  sync.seal();
+  await waiting;
+  assert.equal(calls, 2);
+  const left = new ExamAnswerSync(
+    async () => calls++,
+    () => {},
+    () => {},
+  );
+  left.enqueue({ questionId: "q" });
+  const queued = left.flush();
+  left.dispose();
+  await queued;
+  assert.equal(calls, 2);
+});
+test("pending essay results and repaired questions retain unpublished/null scores and correct denominators", () => {
+  const { examResultSummary: result, normalizeExamQuestion: normalize } =
+    sandbox().load("@/features/learning/exam-view");
+  const exam = {
+    totalPoints: 10,
+    questions: [
+      { question: { type: "ESSAY" } },
+      { question: { type: "SINGLE_CHOICE" } },
+      { faultPolicy: "FULL_CREDIT", question: null },
+      { faultPolicy: "EXCLUDE", question: { type: "SINGLE_CHOICE" } },
+    ],
+  };
+  assert.equal(
+    result({ exam, score: 4, gradingStatus: "PARTIAL" }).score,
+    null,
+  );
+  assert.equal(
+    result({ exam, score: 0, gradingStatus: "FINALIZED", maxScore: 8 }).score,
+    0,
+  );
+  assert.equal(
+    result({ exam, gradingStatus: "FINALIZED" }).autoScoredQuestions,
+    1,
+  );
+  assert.equal(
+    normalize({
+      questionId: "snapshot",
+      question: null,
+      type: "ESSAY",
+      content: "Saved question",
+    }).question.content,
+    "Saved question",
+  );
+});
+test("assignment upload limits reject zero/negative size and aggregate overflow before creating uploads", () => {
+  const { assignmentFileError: check, assignmentMimeType: mime } =
+    sandbox().load("@/features/learning/assignment-view");
+  const MB = 1024 * 1024;
+  assert.equal(check([], [{ size: 1 }, { size: 10 * MB }]), null);
+  for (const size of [0, -1, undefined, 10 * MB + 1, 1.5])
+    assert.ok(check([], [{ size }]));
+  assert.ok(check(Array(5).fill({ size: 1 }), [{ size: 1 }]));
+  assert.ok(check([{ size: 10 * MB }, { size: 10 * MB }], [{ size: 6 * MB }]));
+  assert.equal(
+    mime({ name: "HOMEWORK.DOCX" }),
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  );
+});
+test("assignment submissions enforce server windows, exemption and allowed content types", () => {
+  const { assignmentSubmissionError: check } = sandbox().load(
+    "@/features/learning/assignment-view",
+  );
+  const data = {
+    canSubmit: true,
+    window: "OPEN",
+    assignment: { submissionType: "TEXT_AND_FILE" },
+    recipient: {},
+  };
+  const file = { status: "READY" };
+  assert.equal(check(data, "essay", []), null);
+  assert.equal(check(data, "", [file]), null);
+  assert.ok(check(data, "   ", []));
+  assert.ok(check(data, "a".repeat(50001), []));
+  for (const extra of [
+    { canSubmit: false },
+    { historyOnly: true },
+    { window: "NOT_OPEN" },
+    { window: "CLOSED" },
+    { recipient: { excusedAt: "2026-10-06" } },
+  ])
+    assert.ok(check({ ...data, ...extra }, "essay", []));
+  assert.ok(
+    check({ ...data, assignment: { submissionType: "FILE" } }, "text", [file]),
+  );
+  assert.ok(
+    check({ ...data, assignment: { submissionType: "TEXT" } }, "text", [file]),
+  );
+  assert.ok(check(data, "", [{ status: "PENDING" }]));
+});
+test("assignment retry keys are payload-specific and isolated per student; submission text is not persisted", async () => {
+  const { load, storage } = sandbox();
+  const { submissionKey: key, clearSubmissionKey: clear } = load(
+    "@/features/learning/assignment-view",
+  );
+  const first = await key("student-one", "assignment", "private essay", [
+    "b",
+    "a",
+  ]);
+  assert.equal(
+    await key("student-one", "assignment", " private essay ", ["a", "b"]),
+    first,
+  );
+  assert.notEqual(
+    await key("student-two", "assignment", "private essay", ["a", "b"]),
+    first,
+  );
+  assert.notEqual(
+    await key("student-one", "assignment", "changed essay", ["a", "b"]),
+    first,
+  );
+  assert.equal(
+    [...storage.values()].some(
+      (value) =>
+        value.includes("private essay") || value.includes("changed essay"),
+    ),
+    false,
+  );
+  clear("student-one", "assignment");
+  assert.equal(
+    [...storage.keys()].filter((k) => k.includes("student-one")).length,
+    0,
+  );
+});
+test("assignment history fallback occurs only on missing active detail; authorization errors propagate", async () => {
+  const { load, context } = sandbox();
+  const { loadAssignmentDetail: detail } = load(
+    "@/features/learning/api/assignment-api",
+  );
+  const paths = [];
+  context.fetch = async (url) => {
+    paths.push(new URL(url).pathname);
+    return url.endsWith("/history")
+      ? response({ historyOnly: true })
+      : response(null, 404);
+  };
+  assert.equal((await detail("token", "assignment/id")).historyOnly, true);
+  assert.deepEqual(paths, [
+    "/api/v1/student/assignments/assignment%2Fid",
+    "/api/v1/student/assignments/assignment%2Fid/history",
+  ]);
+  for (const status of [401, 403, 500]) {
+    paths.length = 0;
+    context.fetch = async (url) => {
+      paths.push(url);
+      return response(null, status);
+    };
+    await assert.rejects(
+      detail("token", "a"),
+      (error) => error.status === status,
+    );
+    assert.equal(paths.length, 1);
+  }
+});
+test("private assignment file and submission APIs use exact authenticated paths and retry payload", async () => {
+  const { context, load } = sandbox();
+  const calls = [];
+  context.fetch = async (url, options) => {
+    calls.push({
+      path: new URL(url).pathname,
+      method: options.method ?? "GET",
+      token: options.headers.Authorization,
+      body: options.body && JSON.parse(options.body),
+    });
+    return response({});
+  };
+  const { assignmentApi: api } = load("@/features/learning/api/assignment-api");
+  await api.createFileUpload("t", "a", {
+    fileName: "a.pdf",
+    contentType: "application/pdf",
+    fileSize: 5,
+  });
+  await api.confirmFile("t", "f");
+  await api.fileAccess("t", "f");
+  await api.submit("t", "a", {
+    textContent: "",
+    fileIds: ["f"],
+    idempotencyKey: "retry-key-123456789",
+  });
+  assert.deepEqual(
+    calls.map((call) => [call.path, call.method]),
+    [
+      ["/api/v1/student/assignments/a/files/upload-url", "POST"],
+      ["/api/v1/student/assignment-files/f/confirm", "POST"],
+      ["/api/v1/assignment-files/f/access", "GET"],
+      ["/api/v1/student/assignments/a/submissions", "POST"],
+    ],
+  );
+  assert.equal(
+    calls.every((call) => call.token === "Bearer t"),
+    true,
+  );
+  assert.equal(calls[3].body.idempotencyKey, "retry-key-123456789");
+});
+test("reminders respect unread/session dismissal and notification actions stay inside student routes", () => {
+  const { nextReviewReminder: next, notificationRoute: route } = sandbox().load(
+    "@/features/engagement/notification-view",
+  );
+  const items = [
+    { id: "read", title: "Nhắc ôn tập: old", readAt: "2026-10-06" },
+    { id: "dismissed", title: "Nhắc ôn tập: later" },
+    {
+      id: "new",
+      title: "Nhắc ôn tập: exam",
+      actionUrl: "/student/assignments/a",
+    },
+  ];
+  assert.equal(next(items, new Set(["dismissed"])).id, "new");
+  assert.equal(next(items, new Set(["dismissed", "new"])), null);
+  assert.equal(route(items[2]).assignmentId, "a");
+  assert.equal(
+    route({ actionUrl: "https://evil.test", examId: "e" }).examId,
+    "e",
+  );
+  assert.equal(route({ actionUrl: "/teacher/exams/e" }), null);
+});

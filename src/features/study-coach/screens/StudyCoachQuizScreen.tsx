@@ -46,6 +46,12 @@ export function StudyCoachQuizScreen({
   const [index, setIndex] = useState(0);
   const [selection, setSelection] = useState<number[]>([]);
   const [textAnswer, setTextAnswer] = useState("");
+  const [draftSelections, setDraftSelections] = useState<
+    Record<string, number[]>
+  >({});
+  const [draftTextAnswers, setDraftTextAnswers] = useState<
+    Record<string, string>
+  >({});
   const [flags, setFlags] = useState<string[]>([]);
   const [pendingAnswer, setPendingAnswer] = useState<PendingAnswer | null>(
     null,
@@ -63,6 +69,8 @@ export function StudyCoachQuizScreen({
   const key = (attemptId: string) => `quiz-${user?.id}-${attemptId}`;
   async function apply(next: StudyCoachQuizState) {
     setState(next);
+    setDraftSelections({});
+    setDraftTextAnswers({});
     setSelection([]);
     setTextAnswer("");
     setPendingAnswer(null);
@@ -122,9 +130,11 @@ export function StudyCoachQuizScreen({
   }
   function go(next: number) {
     if (action.busy || pendingAnswer || pendingSubmitId) return;
+    const questionId = active?.questions[next]?.questionId;
+    if (!questionId) return;
     setIndex(next);
-    setSelection([]);
-    setTextAnswer("");
+    setSelection(draftSelections[questionId] ?? []);
+    setTextAnswer(draftTextAnswers[questionId] ?? "");
   }
   async function submit(existing?: PendingAnswer) {
     if (!accessToken || !active || !question || answer) return;
@@ -165,9 +175,26 @@ export function StudyCoachQuizScreen({
         ],
       });
       setPendingAnswer(null);
-      setSelection([]);
-      setTextAnswer("");
-      if (index < active.questions.length - 1) setIndex(index + 1);
+      setDraftSelections((previous) => {
+        const next = { ...previous };
+        delete next[payload.questionId];
+        return next;
+      });
+      setDraftTextAnswers((previous) => {
+        const next = { ...previous };
+        delete next[payload.questionId];
+        return next;
+      });
+      if (index < active.questions.length - 1) {
+        const nextIndex = index + 1;
+        const nextId = active.questions[nextIndex].questionId;
+        setIndex(nextIndex);
+        setSelection(draftSelections[nextId] ?? []);
+        setTextAnswer(draftTextAnswers[nextId] ?? "");
+      } else {
+        setSelection([]);
+        setTextAnswer("");
+      }
     });
   }
   async function finish(existing?: string) {
@@ -192,6 +219,8 @@ export function StudyCoachQuizScreen({
   function hub() {
     if (action.busy) return;
     setState(null);
+    setDraftSelections({});
+    setDraftTextAnswers({});
     setQuiz(null);
     setSelection([]);
     setTextAnswer("");
@@ -367,7 +396,13 @@ export function StudyCoachQuizScreen({
               <AppTextField
                 label="Câu trả lời"
                 value={answer?.textAnswer ?? textAnswer}
-                onChangeText={setTextAnswer}
+                onChangeText={(text) => {
+                  setTextAnswer(text);
+                  setDraftTextAnswers((previous) => ({
+                    ...previous,
+                    [question.questionId]: text,
+                  }));
+                }}
                 editable={
                   !answer && !action.busy && !pendingAnswer && !pendingSubmitId
                 }
@@ -392,15 +427,25 @@ export function StudyCoachQuizScreen({
                       !!pendingAnswer ||
                       !!pendingSubmitId
                     }
-                    onPress={() =>
-                      setSelection((old) =>
+                    onPress={() => {
+                      const next =
                         question.type === "MULTIPLE_CHOICE"
-                          ? old.includes(optionIndex)
-                            ? old.filter((id) => id !== optionIndex)
-                            : [...old, optionIndex]
-                          : [optionIndex],
-                      )
-                    }
+                          ? selection.includes(optionIndex)
+                            ? selection.filter((id) => id !== optionIndex)
+                            : [...selection, optionIndex]
+                          : [optionIndex];
+                      setSelection(next);
+                      setDraftSelections((previous) => ({
+                        ...previous,
+                        [question.questionId]: next,
+                      }));
+                      if (question.type !== "MULTIPLE_CHOICE")
+                        void submit({
+                          questionId: question.questionId,
+                          selectedOptionIndexes: next,
+                          clientEventId: eventId("quiz-answer"),
+                        });
+                    }}
                     className={`min-h-14 rounded-2xl border p-4 ${checked ? "border-brand-500 bg-brand-50" : "border-line bg-white"}`}
                   >
                     <Text className="text-base text-ink">

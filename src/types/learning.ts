@@ -133,6 +133,7 @@ export interface StudentCourseProgress {
         title: string;
         status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "EXCUSED";
         required: boolean;
+        late?: boolean;
       }>;
     }>;
   }>;
@@ -167,33 +168,7 @@ export interface DashboardOverview {
   }>;
 }
 
-export interface StudentOverview {
-  student: User;
-  summary: {
-    classCount: number;
-    subjectCount: number;
-    completedExamCount: number;
-    averagePercentage: number | null;
-    warningCount: number;
-  };
-  subjectResults: Array<{
-    subjectId: string;
-    subjectCode: string;
-    subjectName: string;
-    examCount: number;
-    averagePercentage: number | null;
-  }>;
-  examResults: Array<{
-    id: string;
-    examId: string;
-    title: string;
-    subjectName: string;
-    className: string;
-    status: string;
-    percentage: number | null;
-    submittedAt: string | null;
-  }>;
-}
+export type { StudentOverview, StudentExamScore } from "./student-overview";
 
 export type ExamStatus =
   "DRAFT" | "SCHEDULED" | "ONGOING" | "ENDED" | "ARCHIVED";
@@ -218,6 +193,11 @@ export interface ExamQuestionOption {
 }
 
 export interface ExamQuestion {
+  faultPolicy?: "FULL_CREDIT" | "EXCLUDE";
+  type?: ExamQuestionType;
+  content?: string;
+  options?: ExamQuestionOption[];
+  correctOptionIds?: string[];
   questionId: string;
   points: number;
   order: number;
@@ -241,6 +221,13 @@ export interface ExamAttemptSummary {
 }
 
 export interface Exam {
+  canResume?: boolean;
+  historyOnly?: boolean;
+  hasFinalizedAttempt?: boolean;
+  resultStatus?: "UNPUBLISHED" | "PUBLISHED" | null;
+  makeupOfExamId?: string | null;
+  lessonId?: string | null;
+  termId?: string | null;
   id: string;
   title: string;
   subjectId: string;
@@ -274,6 +261,12 @@ export interface Exam {
 }
 
 export interface ExamAttempt {
+  canResume?: boolean;
+  historyOnly?: boolean;
+  reviewRequired?: boolean;
+  questionRecoveryApplied?: boolean;
+  maxScore?: number | null;
+  autoScoredSubtotal?: number | null;
   id: string;
   examId: string;
   studentId: string;

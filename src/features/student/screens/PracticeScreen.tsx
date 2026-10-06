@@ -25,6 +25,7 @@ import {
   choosePracticeOption,
   practiceRemainingSeconds,
 } from "@/features/student/student-view";
+import { MaterialStudyPanel } from "./LearningPlansScreen";
 import { FeedbackForm } from "./StudyAnalysisScreen";
 export function PracticeScreen({
   practiceSetId,
@@ -125,7 +126,8 @@ export function PracticeScreen({
     if (
       !practice ||
       locked ||
-      (operation !== "submit" && (rejected || !planActive))
+      rejected ||
+      (operation !== "submit" && !planActive)
     )
       return;
     await action.run(async () => {
@@ -164,6 +166,7 @@ export function PracticeScreen({
           ]),
         ),
       );
+      if (planId) await state.refresh();
     });
   }
   function submit() {
@@ -188,6 +191,21 @@ export function PracticeScreen({
     >
       <ErrorNotice message={action.error} />
       <DataState state={state}>
+        {state.data?.plan?.materialStudy ? (
+          <>
+            <MaterialStudyPanel
+              plan={state.data.plan}
+              onNavigate={onNavigate}
+            />
+            {practice?.status === "SUBMITTED" ? (
+              <Text className="rounded-xl bg-brand-50 p-4 text-sm font-bold text-brand-700">
+                {state.data.plan.materialStudy.passed
+                  ? "Đã đạt ngưỡng hoàn thành."
+                  : "Chưa đạt ngưỡng; xem lời giải, ôn lại mục liên quan rồi làm lại."}
+              </Text>
+            ) : null}
+          </>
+        ) : null}
         {locked ? (
           <AppCard className="p-5">
             <Text className="text-sm leading-6 text-orange-700">
@@ -426,7 +444,7 @@ export function PracticeScreen({
                 {practice.status !== "SUBMITTED" ? (
                   <AppButton
                     label={`Nộp bài · ${answered}/${practice.questions.length} câu`}
-                    disabled={action.busy}
+                    disabled={action.busy || rejected}
                     onPress={submit}
                   />
                 ) : null}

@@ -1,5 +1,7 @@
+import { openDocument } from "@/lib/files";
+import type { StudentNavigate } from "@/navigation/student-routes";
 import { useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { AppText as Text } from "@/components/ui/Typography";
 import { Screen } from "@/components/layout/Screen";
 import { AppHeader } from "@/components/layout/AppHeader";
@@ -21,11 +23,13 @@ export function CourseContentScreen({
   accessToken,
   onBack,
   embedded = false,
+  onNavigate,
 }: {
   course: StudentCourse;
   accessToken: string;
   onBack: () => void;
   embedded?: boolean;
+  onNavigate: StudentNavigate;
 }) {
   const state = useAsyncData(
     () =>
@@ -61,7 +65,7 @@ export function CourseContentScreen({
               resource.material.id,
             )
           : await learningApi.getResourceAccess(accessToken, resource.id);
-      await Linking.openURL(access.url);
+      await openDocument(access.url);
       void progress.reload();
     } catch (cause) {
       setError(
@@ -194,7 +198,7 @@ export function CourseContentScreen({
                               setError("");
                               void learningApi
                                 .getMaterialPreview(accessToken, material.id)
-                                .then((access) => Linking.openURL(access.url))
+                                .then((access) => openDocument(access.url))
                                 .catch((cause: unknown) =>
                                   setError(
                                     cause instanceof Error
@@ -250,6 +254,20 @@ export function CourseContentScreen({
                                   {lesson.content}
                                 </Text>
                               ) : null}
+                              <Pressable
+                                accessibilityRole="button"
+                                onPress={() =>
+                                  onNavigate({
+                                    screen: "assignments",
+                                    lessonId: lesson.id,
+                                  })
+                                }
+                                className="rounded-lg bg-brand-50 p-3"
+                              >
+                                <Text className="font-bold text-brand-700">
+                                  Bài tập của bài học →
+                                </Text>
+                              </Pressable>
                               {lesson.resources.map((resource) => {
                                 const activity =
                                   lessonProgress?.activities.find(
@@ -284,7 +302,21 @@ export function CourseContentScreen({
                               {lessonProgress?.activities
                                 .filter((item) => item.type !== "RESOURCE")
                                 .map((activity) => (
-                                  <View
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() =>
+                                      onNavigate(
+                                        activity.type === "ASSIGNMENT"
+                                          ? {
+                                              screen: "assignment",
+                                              assignmentId: activity.id,
+                                            }
+                                          : {
+                                              screen: "exam",
+                                              examId: activity.id,
+                                            },
+                                      )
+                                    }
                                     key={`${activity.type}-${activity.id}`}
                                     className="rounded-lg bg-white p-3"
                                   >
@@ -296,9 +328,10 @@ export function CourseContentScreen({
                                         ? "Bài tập"
                                         : "Bài kiểm tra"}{" "}
                                       · {statusLabel(activity.status)}
+                                      {activity.late ? " · Nộp trễ" : ""}
                                       {activity.required ? "" : " · Tự chọn"}
                                     </Text>
-                                  </View>
+                                  </Pressable>
                                 ))}
                               {lessonProgress &&
                               !lessonProgress.activities.some(

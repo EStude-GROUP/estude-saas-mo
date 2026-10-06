@@ -14,6 +14,7 @@ import { AlertDialogHost } from "@/components/ui/AlertDialogHost";
 import { AppNavigator } from "@/navigation/AppNavigator";
 import { StudentAccessProvider } from "@/features/student/components/StudentAccess";
 import { AuthProvider } from "@/features/auth/context/AuthContext";
+import { StudentNotificationsProvider } from "@/features/engagement/context/StudentNotifications";
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -32,7 +33,9 @@ export default function App() {
       <AuthProvider>
         <StatusBar style="dark" />
         <StudentAccessProvider>
-          <AppNavigator />
+          <StudentNotificationsProvider>
+            <AppNavigator />
+          </StudentNotificationsProvider>
         </StudentAccessProvider>
       </AuthProvider>
       <AlertDialogHost />

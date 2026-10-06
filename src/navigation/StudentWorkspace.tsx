@@ -1,3 +1,8 @@
+import {
+  AssignmentsScreen,
+  AssignmentDetailScreen,
+} from "@/features/learning/screens/AssignmentsScreen";
+import { MaterialPlanPracticeScreen } from "@/features/student/screens/MaterialPlanPracticeScreen";
 import { CourseDetailScreen } from "@/features/student/screens/CourseDetailScreen";
 import { GradesScreen } from "@/features/student/screens/GradesScreen";
 import {
@@ -34,6 +39,30 @@ export function StudentWorkspace({
   onExamModeChange,
 }: Props) {
   switch (route.screen) {
+    case "assignments":
+      return (
+        <AssignmentsScreen
+          lessonId={route.lessonId}
+          onBack={onBack}
+          onNavigate={onNavigate}
+        />
+      );
+    case "assignment":
+      return (
+        <AssignmentDetailScreen
+          assignmentId={route.assignmentId}
+          history={route.history}
+          onBack={onBack}
+        />
+      );
+    case "plan-practice":
+      return (
+        <MaterialPlanPracticeScreen
+          planId={route.planId}
+          onBack={onBack}
+          onNavigate={onNavigate}
+        />
+      );
     case "course":
       return (
         <CourseDetailScreen

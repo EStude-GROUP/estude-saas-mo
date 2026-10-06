@@ -1,3 +1,5 @@
+import { normalizeSearchKeyword } from "@/lib/search-keyword";
+import { getVietnameseSubjectName } from "@/lib/subject-localization";
 import { useState } from "react";
 import { AppTextField } from "@/components/ui/AppTextField";
 import {
@@ -20,17 +22,24 @@ import { learningApi } from "@/features/learning/api/learning-api";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { colors } from "@/theme/colors";
 import type { StudentCourse, TeacherAssignedClass } from "@/types/learning";
+import type { StudentNavigate } from "@/navigation/student-routes";
 
 export function CoursesScreen({
   onOpenCourse,
+  onNavigate,
 }: {
+  onNavigate: StudentNavigate;
   onOpenCourse?: (classId: string, subjectId: string) => void;
 }) {
   const { user, accessToken } = useAuth();
   if (!user || !accessToken) return null;
   if (user.role === "STUDENT")
     return (
-      <StudentCourses accessToken={accessToken} onOpenCourse={onOpenCourse} />
+      <StudentCourses
+        accessToken={accessToken}
+        onOpenCourse={onOpenCourse}
+        onNavigate={onNavigate}
+      />
     );
   if (user.role === "TEACHER")
     return <TeacherClasses accessToken={accessToken} />;
@@ -41,7 +50,9 @@ export function CoursesScreen({
 function StudentCourses({
   accessToken,
   onOpenCourse,
+  onNavigate,
 }: {
+  onNavigate: StudentNavigate;
   accessToken: string;
   onOpenCourse?: (classId: string, subjectId: string) => void;
 }) {
@@ -52,22 +63,40 @@ function StudentCourses({
   const [selected, setSelected] = useState<StudentCourse | null>(null);
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("all");
+  const [sort, setSort] = useState("subject");
   const classes = Array.from(
     new Map(
       state.data?.map((item) => [item.classId, item.schoolClass]),
     ).values(),
   );
   const items =
-    state.data?.filter(
-      (item) =>
-        (classId === "all" || item.classId === classId) &&
-        `${item.subject.name} ${item.subject.vietnameseName ?? ""} ${item.schoolClass.name} ${item.teacher.fullName}`
-          .toLocaleLowerCase("vi")
-          .includes(query.toLocaleLowerCase("vi")),
-    ) ?? [];
+    state.data
+      ?.filter(
+        (item) =>
+          (classId === "all" || item.classId === classId) &&
+          normalizeSearchKeyword(
+            getVietnameseSubjectName(item.subject),
+            item.subject.name,
+            item.subject.code,
+            item.schoolClass.code,
+            item.schoolClass.name,
+            item.teacher.fullName,
+          ).includes(normalizeSearchKeyword(query)),
+      )
+      .sort((left, right) =>
+        sort === "code"
+          ? left.subject.code.localeCompare(right.subject.code, "vi")
+          : sort === "class"
+            ? left.schoolClass.code.localeCompare(right.schoolClass.code, "vi")
+            : getVietnameseSubjectName(left.subject).localeCompare(
+                getVietnameseSubjectName(right.subject),
+                "vi",
+              ),
+      ) ?? [];
   if (selected)
     return (
       <CourseContentScreen
+        onNavigate={onNavigate}
         course={selected}
         accessToken={accessToken}
         onBack={() => setSelected(null)}
@@ -93,6 +122,16 @@ function StudentCourses({
         items={[
           { id: "all", label: "Tất cả lớp" },
           ...classes.map((item) => ({ id: item.id, label: item.name })),
+        ]}
+      />
+      <Chips
+        label="Sắp xếp"
+        value={sort}
+        onChange={setSort}
+        items={[
+          { id: "subject", label: "Tên môn" },
+          { id: "code", label: "Mã môn" },
+          { id: "class", label: "Mã lớp" },
         ]}
       />
       <StudentDataState state={state}>
@@ -244,7 +283,7 @@ function StudentCourseCard({
             {course.subject.code}
           </Text>
           <Text className="mt-1.5 text-lg font-extrabold text-ink">
-            {course.subject.vietnameseName || course.subject.name}
+            {getVietnameseSubjectName(course.subject)}
           </Text>
           <Text className="mt-1.5 text-sm leading-5 text-muted">
             {course.schoolClass.name} · {course.teacher.fullName}

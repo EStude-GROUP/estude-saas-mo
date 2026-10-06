@@ -7,10 +7,8 @@ import { Screen } from "@/components/layout/Screen";
 import { AppCard } from "@/components/ui/AppCard";
 import { ScreenState } from "@/components/ui/ScreenState";
 import { useAuth } from "@/features/auth/context/AuthContext";
-import { assignmentApi } from "@/features/learning/api/assignment-api";
 import { calendarApi } from "@/features/learning/api/calendar-api";
 import { colors } from "@/theme/colors";
-import type { StudentAssignmentDetail } from "@/types/assignment";
 import type { CalendarEvent, CalendarResponse } from "@/types/calendar";
 
 const defaultZone =
@@ -70,8 +68,10 @@ function displayTime(value: string, zone: string) {
 
 export function CalendarScreen({
   onOpenExam,
+  onOpenAssignment,
 }: {
   onOpenExam: (id: string) => void;
+  onOpenAssignment: (id: string) => void;
 }) {
   const { user, accessToken } = useAuth();
   const [month, setMonth] = useState(() =>
@@ -83,9 +83,6 @@ export function CalendarScreen({
   const [response, setResponse] = useState<CalendarResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [assignmentId, setAssignmentId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<StudentAssignmentDetail | null>(null);
-  const [detailError, setDetailError] = useState("");
   const zone = response?.timeZone ?? defaultZone;
   const range = bounds(month);
   useEffect(() => {
@@ -111,90 +108,7 @@ export function CalendarScreen({
       active = false;
     };
   }, [accessToken, range.from, range.to, user?.role]);
-  useEffect(() => {
-    if (!assignmentId || !accessToken) return;
-    let active = true;
-    setDetail(null);
-    setDetailError("");
-    void assignmentApi
-      .detail(accessToken, assignmentId)
-      .then((value) => {
-        if (active) setDetail(value);
-      })
-      .catch((cause: unknown) => {
-        if (active)
-          setDetailError(
-            cause instanceof Error ? cause.message : "Không thể mở bài tập",
-          );
-      });
-    return () => {
-      active = false;
-    };
-  }, [assignmentId, accessToken]);
   if (!accessToken || user?.role !== "STUDENT") return null;
-  if (assignmentId)
-    return (
-      <Screen scrollable className="pb-32 pt-4">
-        <Pressable
-          onPress={() => setAssignmentId(null)}
-          className="mb-4 flex-row items-center gap-2"
-        >
-          <Feather name="arrow-left" size={18} color={colors.brand[700]} />
-          <Text className="font-bold text-brand-700">Trở lại lịch</Text>
-        </Pressable>
-        {detailError ? (
-          <ScreenState
-            icon="alert-circle"
-            title="Không thể mở bài tập"
-            message={detailError}
-          />
-        ) : !detail ? (
-          <ScreenState loading />
-        ) : (
-          <>
-            <AppHeader
-              eyebrow="Bài tập được giao"
-              title={detail.assignment.title}
-            />
-            <AppCard className="mt-5 p-5">
-              <Text className="text-sm text-muted">
-                Mở từ:{" "}
-                {detail.assignment.availableFrom
-                  ? displayTime(detail.assignment.availableFrom, zone)
-                  : "Ngay khi công bố"}
-              </Text>
-              <Text className="mt-2 text-sm text-muted">
-                Hạn nộp:{" "}
-                {detail.assignment.dueAt
-                  ? displayTime(detail.assignment.dueAt, zone)
-                  : "Không có"}
-              </Text>
-              {detail.window === "NOT_OPEN" ? (
-                <Text className="mt-4 font-semibold text-amber-700">
-                  Bài tập chưa mở; nội dung và nộp bài sẽ khả dụng sau thời điểm
-                  mở.
-                </Text>
-              ) : (
-                <>
-                  <Text className="mt-4 text-base leading-6 text-ink">
-                    {detail.assignment.description}
-                  </Text>
-                  <Text className="mt-3 text-base leading-6 text-ink">
-                    {detail.assignment.instructions}
-                  </Text>
-                </>
-              )}
-              {detail.canSubmit ? (
-                <Text className="mt-4 text-sm text-brand-700">
-                  Bài đang nhận nộp. Chức năng nộp bài trên Mobile chưa có; hãy
-                  mở Estude Web để nộp.
-                </Text>
-              ) : null}
-            </AppCard>
-          </>
-        )}
-      </Screen>
-    );
   const days = Array.from(
     { length: Number(range.to.slice(-2)) },
     (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`,
@@ -301,7 +215,7 @@ export function CalendarScreen({
               onPress={() =>
                 event.type === "EXAM"
                   ? onOpenExam(event.sourceId)
-                  : setAssignmentId(event.sourceId)
+                  : onOpenAssignment(event.sourceId)
               }
               accessibilityRole="button"
             >

@@ -27,6 +27,7 @@ import type {
   TeacherAssignedClass,
 } from "@/types/learning";
 
+import { useStudentNotifications } from "../context/StudentNotifications";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import {
@@ -78,20 +79,20 @@ function StudentActivity({
   accessToken: string;
   onNavigate?: StudentNavigate;
 }) {
-  const state = useAsyncData(async () => {
-    const [attendance, notifications] = await Promise.all([
-      learningApi.getMyAttendance(accessToken),
-      learningApi.getNotifications(accessToken),
-    ]);
-    return { attendance, notifications };
-  }, [accessToken]);
+  const state = useAsyncData(
+    async () => ({
+      attendance: await learningApi.getMyAttendance(accessToken),
+    }),
+    [accessToken],
+  );
+  const feed = useStudentNotifications();
   const action = useAsyncAction();
   const [tab, setTab] = useState("notifications");
   const [filter, setFilter] = useState("all");
   const [subject, setSubject] = useState("all");
   const [date, setDate] = useState("");
   const notifications =
-    state.data?.notifications.filter(
+    feed.data.filter(
       (item) =>
         filter === "all" ||
         (filter === "unread" ? !item.readAt : Boolean(item.readAt)),
@@ -111,23 +112,17 @@ function StudentActivity({
     ).values(),
   );
   async function open(item: PortalNotification) {
-    await action.run(async () => {
-      if (!item.readAt) {
-        await learningApi.markNotificationRead(accessToken, item.id);
-        await state.refresh();
-      }
-      const route =
-        studentRouteFromUrl(item.actionUrl) ??
-        (item.examId ? { screen: "exam" as const, examId: item.examId } : null);
-      if (route) onNavigate?.(route);
-    });
+    await action.run(() => feed.open(item, onNavigate));
   }
   return (
     <StudentPage
       title="Hoạt động"
       subtitle="Thông báo và lịch sử điểm danh của bạn."
       refreshing={state.isLoading}
-      onRefresh={() => void state.reload()}
+      onRefresh={() => {
+        void state.reload();
+        void feed.reload();
+      }}
     >
       <Chips
         label="Nội dung"
@@ -139,14 +134,16 @@ function StudentActivity({
         items={[
           {
             id: "notifications",
-            label: `Thông báo (${state.data?.notifications.filter((item) => !item.readAt).length ?? 0} mới)`,
+            label: `Thông báo (${feed.unreadCount} mới)`,
           },
           { id: "attendance", label: "Điểm danh" },
         ]}
       />
-      <ErrorNotice message={action.error} />
-      <DataState state={state}>
-        {tab === "notifications" ? (
+      <ErrorNotice message={action.error ?? feed.error} />
+      <DataState state={tab === "notifications" ? feed : state}>
+        {tab === "notifications" && feed.isLoading ? (
+          <ScreenState loading />
+        ) : tab === "notifications" ? (
           <>
             <Chips
               label="Trạng thái"

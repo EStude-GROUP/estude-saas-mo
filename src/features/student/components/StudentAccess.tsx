@@ -15,15 +15,15 @@ export function StudentAccessProvider({ children }: { children: ReactNode }) {
   const { user, accessToken } = useAuth();
   const state = useAsyncData(
     () =>
-      user?.role === "STUDENT" && accessToken
+      user?.role === "STUDENT" && !user.requiresFirstLoginSetup && accessToken
         ? apiRequest<{ permissions: string[] }>("/permissions/me", {
             accessToken,
           })
         : Promise.resolve({ permissions: [] }),
-    [accessToken, user?.id],
+    [accessToken, user?.id, user?.requiresFirstLoginSetup],
   );
   useEffect(() => {
-    if (user?.role !== "STUDENT") return;
+    if (user?.role !== "STUDENT" || user.requiresFirstLoginSetup) return;
     const timer = setInterval(() => {
       if (AppState.currentState === "active") void state.refresh();
     }, 30_000);
@@ -34,7 +34,7 @@ export function StudentAccessProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
       subscription.remove();
     };
-  }, [user?.role, state.refresh]);
+  }, [user?.role, user?.requiresFirstLoginSetup, state.refresh]);
   return (
     <AccessContext.Provider
       value={{
@@ -61,6 +61,8 @@ export function studentScreenPermission(screen: string): string | null {
       "exam",
       "attempt",
       "grades",
+      "assignments",
+      "assignment",
       "chat",
     ].includes(screen)
   )
@@ -106,4 +108,12 @@ export function StudentAccess({
       </Screen>
     );
   return <>{children}</>;
+}
+
+export function useStudentAccess() {
+  const state = useContext(AccessContext);
+  return {
+    ...state,
+    can: (permission: string) => state.permissions.includes(permission),
+  };
 }

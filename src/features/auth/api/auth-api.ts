@@ -1,5 +1,7 @@
 import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
+  OtpChallenge,
+  ResetPasswordPayload,
   AuthPortal,
   AuthSession,
   LoginPayload,
@@ -8,6 +10,31 @@ import type {
 } from "@/types/auth";
 
 export const authApi = {
+  requestPasswordReset: (accountName: string) =>
+    apiRequest<OtpChallenge>("/auth/student/password-reset/request", {
+      method: "POST",
+      body: JSON.stringify({ accountName }),
+    }),
+  resetPassword: (payload: ResetPasswordPayload) =>
+    apiRequest("/auth/student/password-reset/confirm", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  requestFirstLoginOtp: (accessToken: string, email: string) =>
+    apiRequest<OtpChallenge>("/auth/student/first-login/request-otp", {
+      accessToken,
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  completeFirstLogin: (
+    accessToken: string,
+    payload: ResetPasswordPayload & { email: string },
+  ) =>
+    apiRequest("/auth/student/first-login/complete", {
+      accessToken,
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   updateProfile: (
     accessToken: string,
     payload: { email: string | null; phoneNumber: string | null },

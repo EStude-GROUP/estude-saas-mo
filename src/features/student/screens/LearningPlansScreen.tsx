@@ -362,70 +362,7 @@ export function LearningPlanDetailScreen({
                 );
               })}
             <ErrorNotice message={support.error} />
-            {plan.materialStudy ? (
-              <AppCard className="p-5">
-                <Text className="text-lg font-bold text-ink">
-                  Kiến thức cần ôn
-                </Text>
-                <LabelValue
-                  label="Bài luyện gần nhất / tốt nhất"
-                  value={`${plan.materialStudy.latestScore ?? "—"}% / ${plan.materialStudy.bestScore ?? "—"}%`}
-                />
-                {plan.materialStudy.sections.map((section, index) => (
-                  <View
-                    key={section.id ?? index}
-                    className="mt-4 rounded-2xl bg-slate-50 p-4"
-                  >
-                    <Text className="text-sm font-bold text-brand-700">
-                      {section.title} · trang {section.page}
-                    </Text>
-                    <Text className="mt-2 text-sm leading-6 text-ink">
-                      {section.theory}
-                    </Text>
-                    {section.keyPoints.map((point, i) => (
-                      <Text key={i} className="mt-2 text-sm text-muted">
-                        • {point}
-                      </Text>
-                    ))}
-                    {section.mistakes?.map((mistake, i) => (
-                      <View key={i} className="mt-3">
-                        <Text className="text-sm font-bold text-ink">
-                          {mistake.content}
-                        </Text>
-                        <Text className="mt-1 text-sm text-muted">
-                          Bạn chọn: {mistake.selectedAnswer} · Đáp án:{" "}
-                          {mistake.correctAnswer}
-                        </Text>
-                        <Text className="mt-1 text-sm text-muted">
-                          {mistake.explanation}
-                        </Text>
-                      </View>
-                    ))}
-                    {section.citations.map((citation, i) => (
-                      <Text
-                        key={i}
-                        className="mt-3 text-xs leading-5 text-subtle"
-                      >
-                        {citation.documentName}, trang {citation.page}:{" "}
-                        {citation.excerpt}
-                      </Text>
-                    ))}
-                  </View>
-                ))}
-                <AppButton
-                  className="mt-4"
-                  label="Mở tài liệu nguồn"
-                  onPress={() =>
-                    onNavigate({
-                      screen: "course",
-                      classId: plan.classId,
-                      subjectId: plan.subjectId,
-                      materialId: plan.materialStudy!.materialId,
-                    })
-                  }
-                />
-              </AppCard>
-            ) : null}
+            <MaterialStudyPanel plan={plan} onNavigate={onNavigate} />
             <ImprovementPanel planId={planId} onNavigate={onNavigate} />
             {plan.history.length ? (
               <AppCard className="p-5">
@@ -610,4 +547,98 @@ function ImprovementPanel({
       </DataState>
     </AppCard>
   );
+}
+
+export function MaterialStudyPanel({
+  plan,
+  onNavigate,
+}: {
+  plan: LearningPlan;
+  onNavigate: StudentNavigate;
+}) {
+  return plan.materialStudy ? (
+    <AppCard className="p-5">
+      <Text className="text-lg font-bold text-ink">Kiến thức cần ôn</Text>
+      <LabelValue
+        label="Bài luyện gần nhất / tốt nhất"
+        value={`${plan.materialStudy.latestScore ?? "—"}% / ${plan.materialStudy.bestScore ?? "—"}%`}
+      />
+      <LabelValue
+        label="Bài kiểm tra nguồn"
+        value={
+          plan.materialStudy.baselineExamAccuracy == null
+            ? "Chưa có điểm"
+            : `${plan.materialStudy.baselineExamAccuracy}%`
+        }
+      />
+      <LabelValue
+        label="Ngưỡng hoàn thành"
+        value={
+          plan.targetAccuracyPercent == null
+            ? "Chưa thiết lập"
+            : `${plan.targetAccuracyPercent}%`
+        }
+      />
+      <Text className="mt-3 text-xs leading-5 text-muted">
+        Điểm bài kiểm tra và bài luyện dùng hai bộ câu khác nhau; đặt cạnh nhau
+        để theo dõi quá trình, không xem là phép đo tương đương.
+      </Text>
+      {plan.materialStudy.practiceScoreChange != null ? (
+        <Text className="mt-2 text-sm text-muted">
+          So với lượt luyện đầu:{" "}
+          {plan.materialStudy.practiceScoreChange > 0 ? "+" : ""}
+          {plan.materialStudy.practiceScoreChange} điểm phần trăm.
+        </Text>
+      ) : null}
+      {plan.materialStudy.sections.map((section, index) => (
+        <View
+          key={section.id ?? index}
+          className="mt-4 rounded-2xl bg-slate-50 p-4"
+        >
+          <Text className="text-sm font-bold text-brand-700">
+            {section.title} · trang {section.page}
+          </Text>
+          <Text className="mt-2 text-sm leading-6 text-ink">
+            {section.theory}
+          </Text>
+          {section.keyPoints.map((point, i) => (
+            <Text key={i} className="mt-2 text-sm text-muted">
+              • {point}
+            </Text>
+          ))}
+          {section.mistakes?.map((mistake, i) => (
+            <View key={i} className="mt-3">
+              <Text className="text-sm font-bold text-ink">
+                {mistake.content}
+              </Text>
+              <Text className="mt-1 text-sm text-muted">
+                Bạn chọn: {mistake.selectedAnswer} · Đáp án:{" "}
+                {mistake.correctAnswer}
+              </Text>
+              <Text className="mt-1 text-sm text-muted">
+                {mistake.explanation}
+              </Text>
+            </View>
+          ))}
+          {section.citations.map((citation, i) => (
+            <Text key={i} className="mt-3 text-xs leading-5 text-subtle">
+              {citation.documentName}, trang {citation.page}: {citation.excerpt}
+            </Text>
+          ))}
+        </View>
+      ))}
+      <AppButton
+        className="mt-4"
+        label="Mở tài liệu nguồn"
+        onPress={() =>
+          onNavigate({
+            screen: "course",
+            classId: plan.classId,
+            subjectId: plan.subjectId,
+            materialId: plan.materialStudy!.materialId,
+          })
+        }
+      />
+    </AppCard>
+  ) : null;
 }

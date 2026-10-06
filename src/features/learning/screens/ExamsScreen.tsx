@@ -1,3 +1,13 @@
+import {
+  canStartStudentExam,
+  canResumeAttempt,
+  restoreExamAnswers,
+  normalizeExamQuestion,
+  examResultSummary,
+} from "../exam-view";
+import { ExamAnswerSync } from "../exam-answer-sync";
+import { normalizeSearchKeyword } from "@/lib/search-keyword";
+import { useStudentAccess } from "@/features/student/components/StudentAccess";
 import { Alert } from "@/lib/alert";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -74,9 +84,11 @@ export function ExamsScreen({
   const filteredExams =
     state.data?.filter(
       (item) =>
-        `${item.title} ${item.subjectName} ${item.className}`
-          .toLocaleLowerCase("vi")
-          .includes(query.toLocaleLowerCase("vi")) &&
+        normalizeSearchKeyword(
+          item.title,
+          item.subjectName,
+          item.className,
+        ).includes(normalizeSearchKeyword(query)) &&
         (filter === "all" || item.studentStatus === filter),
     ) ?? [];
   const teacher = user?.role === "TEACHER";
@@ -113,6 +125,7 @@ export function ExamsScreen({
   if (accessToken && attemptId)
     return (
       <ExamAttemptScreen
+        key={attemptId}
         accessToken={accessToken}
         attemptId={attemptId}
         onAnalysis={onAnalysis}
@@ -284,6 +297,7 @@ function StudentExamDetail({
   onBack: () => void;
   onOpenAttempt: (id: string) => void;
 }) {
+  const access = useStudentAccess();
   const [exam, setExam] = useState(initialExam);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
@@ -315,6 +329,13 @@ function StudentExamDetail({
   }, [accessToken, initialExam.id]);
 
   async function start(code?: string) {
+    if (
+      starting ||
+      loading ||
+      !canStartStudentExam(exam) ||
+      !access.can("learning.submit")
+    )
+      return;
     if (exam.requiresAccessCode && code === undefined) {
       setCodePrompt(true);
       return;
@@ -337,7 +358,10 @@ function StudentExamDetail({
   const status = exam.studentStatus ?? "UPCOMING";
   const currentAttempt = exam.currentAttempt;
   const canStart =
-    !loading && !error && (status === "AVAILABLE" || exam.canStart === true);
+    !loading &&
+    !error &&
+    access.can("learning.submit") &&
+    canStartStudentExam(exam);
   return (
     <Screen
       scrollable
@@ -392,7 +416,9 @@ function StudentExamDetail({
       <View className="mt-6">
         {status === "IN_PROGRESS" && currentAttempt ? (
           <AppButton
-            label="Tiếp tục làm bài"
+            label={
+              exam.canResume === false ? "Xem lượt làm bài" : "Tiếp tục làm bài"
+            }
             onPress={() => onOpenAttempt(currentAttempt.id)}
           />
         ) : null}
@@ -523,8 +549,10 @@ function ExamAttemptScreen({
   const [attempt, setAttempt] = useState<ExamAttemptDetail | null>(null);
   const [answers, setAnswers] = useState<Record<string, ExamAnswer>>({});
   const answersRef = useRef<Record<string, ExamAnswer>>({});
-  const pending = useRef(new Map<string, ExamAnswer>());
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const access = useStudentAccess();
+  const attemptRef = useRef<ExamAttemptDetail | null>(null);
+  const mounted = useRef(true);
+  const generation = useRef(0);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submitLock = useRef(false);
   const [index, setIndex] = useState(0);
@@ -533,10 +561,30 @@ function ExamAttemptScreen({
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
+  const sync = useMemo(
+    () =>
+      new ExamAnswerSync(
+        (answer) => learningApi.saveExamAnswer(accessToken, attemptId, answer),
+        (value) => {
+          if (mounted.current) setSyncing(value);
+        },
+        (cause) => {
+          if (mounted.current)
+            setError(
+              cause instanceof Error
+                ? cause.message
+                : "Chưa đồng bộ được. Bản nháp vẫn được giữ trên thiết bị.",
+            );
+        },
+      ),
+    [accessToken, attemptId],
+  );
   const questions = useMemo(
     () =>
       attempt
-        ? [...attempt.exam.questions].sort((a, b) => a.order - b.order)
+        ? attempt.exam.questions
+            .map(normalizeExamQuestion)
+            .sort((a, b) => a.order - b.order)
         : [],
     [attempt],
   );
@@ -547,7 +595,10 @@ function ExamAttemptScreen({
     : 0;
   const current = questions[index];
   const editable =
-    attempt?.status === "IN_PROGRESS" && secondsLeft > 0 && !submitting;
+    Boolean(attempt && canResumeAttempt(attempt)) &&
+    access.can("learning.submit") &&
+    secondsLeft > 0 &&
+    !submitting;
 
   function persistDraft(mapped: Record<string, ExamAnswer>) {
     if (!user) return;
@@ -560,34 +611,24 @@ function ExamAttemptScreen({
     }
   }
   function flush() {
-    if (!pending.current.size) return queue.current;
-    setSyncing(true);
-    const batch = [...pending.current.values()];
-    queue.current = queue.current
-      .then(async () => {
-        for (const answer of batch) {
-          try {
-            await learningApi.saveExamAnswer(accessToken, attemptId, answer);
-            if (pending.current.get(answer.questionId) === answer)
-              pending.current.delete(answer.questionId);
-          } catch (cause) {
-            setError(
-              cause instanceof Error
-                ? cause.message
-                : "Chưa đồng bộ được. Bản nháp vẫn được giữ trên thiết bị.",
-            );
-          }
-        }
-      })
-      .finally(() => setSyncing(pending.current.size > 0));
-    return queue.current;
+    if (
+      !attemptRef.current ||
+      !canResumeAttempt(attemptRef.current) ||
+      !access.can("learning.submit")
+    )
+      return Promise.resolve();
+    return sync.flush();
   }
   function setAnswer(answer: ExamAnswer) {
-    if (!editable) return;
-    const next = { ...answersRef.current, [answer.questionId]: answer };
+    if (
+      !editable ||
+      !questions.find((item) => item.questionId === answer.questionId)?.question
+    )
+      return;
+    const sequenced = sync.enqueue(answer);
+    const next = { ...answersRef.current, [answer.questionId]: sequenced };
     answersRef.current = next;
     setAnswers(next);
-    pending.current.set(answer.questionId, answer);
     setSyncing(true);
     persistDraft(next);
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -618,23 +659,23 @@ function ExamAttemptScreen({
     });
   }
   async function load() {
+    const request = ++generation.current;
     setLoading(true);
     setError("");
     try {
       const loaded = await learningApi.getExamAttempt(accessToken, attemptId);
+      if (!mounted.current || request !== generation.current) return;
       const validIds = new Set(
         loaded.exam.questions.map((question) => question.questionId),
       );
       const draft =
-        loaded.status === "IN_PROGRESS" && user
+        canResumeAttempt(loaded) && user
           ? await readExamDraft(user.id, attemptId)
           : [];
-      const merged = Object.fromEntries(
-        [
-          ...loaded.answers,
-          ...draft.filter((answer) => validIds.has(answer.questionId)),
-        ].map((answer) => [answer.questionId, answer]),
-      );
+      if (!mounted.current || request !== generation.current) return;
+      const merged = restoreExamAnswers(loaded.answers, draft, validIds);
+      sync.seed(Object.values(merged));
+      attemptRef.current = loaded;
       answersRef.current = merged;
       setAnswers(merged);
       setAttempt(loaded);
@@ -645,47 +686,66 @@ function ExamAttemptScreen({
       setSecondsLeft(Math.max(0, Math.ceil((expires - Date.now()) / 1000)));
       if (loaded.status === "SUBMITTED" && user)
         clearExamDraft(user.id, attemptId);
-      if (draft.length) {
+      if (
+        draft.length &&
+        canResumeAttempt(loaded) &&
+        expires > Date.now() &&
+        access.can("learning.submit")
+      ) {
         draft.forEach((answer) => {
-          if (validIds.has(answer.questionId))
-            pending.current.set(answer.questionId, answer);
+          if (merged[answer.questionId] === answer) sync.remember(answer);
         });
         void flush();
       }
     } catch (cause) {
+      if (!mounted.current || request !== generation.current) return;
       setError(
         cause instanceof Error ? cause.message : "Không thể tải bài làm.",
       );
     } finally {
-      setLoading(false);
+      if (mounted.current && request === generation.current) setLoading(false);
     }
   }
   useEffect(() => {
+    mounted.current = true;
+    sync.activate();
     void load();
     return () => {
+      mounted.current = false;
+      generation.current += 1;
+      sync.dispose();
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [accessToken, attemptId]);
+  }, [sync]);
   async function finish() {
-    if (submitLock.current) return;
+    if (
+      submitLock.current ||
+      !attemptRef.current ||
+      !canResumeAttempt(attemptRef.current) ||
+      !access.can("learning.submit")
+    )
+      return;
     submitLock.current = true;
+    const request = generation.current;
     setSubmitting(true);
     setError("");
     if (saveTimer.current) clearTimeout(saveTimer.current);
     try {
       await flush();
+      if (!mounted.current || request !== generation.current) return;
       const submitted = await learningApi.submitExam(
         accessToken,
         attemptId,
         Object.values(answersRef.current),
       );
+      sync.seal();
+      attemptRef.current = { ...attemptRef.current!, ...submitted };
       const refreshed = await learningApi
         .getExamAttempt(accessToken, attemptId)
         .catch(() => null);
       setAttempt(
         (value) => refreshed ?? (value ? { ...value, ...submitted } : value),
       );
-      pending.current.clear();
       setSyncing(false);
       if (user) clearExamDraft(user.id, attemptId);
     } catch (cause) {
@@ -700,7 +760,12 @@ function ExamAttemptScreen({
     }
   }
   useEffect(() => {
-    if (attempt?.status !== "IN_PROGRESS") return;
+    if (
+      !attempt ||
+      !canResumeAttempt(attempt) ||
+      !access.can("learning.submit")
+    )
+      return;
     let lastRetry = 0;
     const tick = () => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -722,9 +787,16 @@ function ExamAttemptScreen({
       clearInterval(timer);
       listener.remove();
     };
-  }, [deadline, attempt?.status, accessToken]);
+  }, [
+    deadline,
+    attempt?.status,
+    attempt?.canResume,
+    attempt?.reviewRequired,
+    accessToken,
+    access.permissions.join(","),
+  ]);
   function exit() {
-    if (attempt?.status === "SUBMITTED") {
+    if (!attempt || !canResumeAttempt(attempt)) {
       onExit();
       return;
     }
@@ -781,6 +853,7 @@ function ExamAttemptScreen({
         />
       </Screen>
     );
+  const result = examResultSummary(attempt);
   if (attempt.status === "SUBMITTED")
     return (
       <Screen scrollable className="pb-32 pt-4">
@@ -788,14 +861,16 @@ function ExamAttemptScreen({
         <AppHeader eyebrow="Đã nộp bài" title={attempt.exam.title} />
         <AppCard className="mt-7 p-6">
           <Text className="text-2xl font-extrabold text-brand-700">
-            {attempt.score === null
-              ? "Chưa công bố điểm"
-              : `${formatScore(attempt.score)}/${formatScore(attempt.exam.totalPoints)}`}
+            {result.pendingGrading
+              ? "Đang chờ chấm tự luận"
+              : result.score == null
+                ? "Chưa công bố điểm"
+                : `${formatScore(result.score)}/${formatScore(result.maxScore ?? attempt.exam.totalPoints)}`}
           </Text>
           <Text className="mt-3 text-sm leading-6 text-muted">
             {attempt.correctCount == null
               ? "Chưa có số câu đúng."
-              : `${attempt.correctCount}/${questions.filter((item) => item.question?.type !== "ESSAY").length} câu trắc nghiệm đúng.`}{" "}
+              : `${attempt.correctCount}/${result.autoScoredQuestions} câu trắc nghiệm đúng.`}{" "}
             {questions.some((item) => item.question?.type === "ESSAY")
               ? "Câu tự luận được giáo viên chấm riêng."
               : ""}
@@ -805,6 +880,32 @@ function ExamAttemptScreen({
             {attempt.durationSeconds ?? "—"} giây
             {attempt.examCode ? ` · Mã đề ${attempt.examCode}` : ""}
           </Text>
+          <Text className="mt-3 text-sm text-muted">
+            {attempt.officialResultPublished
+              ? "Kết quả đã công bố"
+              : "Kết quả làm bài · chưa phải điểm chính thức trong sổ"}
+          </Text>
+          {attempt.questionRecoveryApplied ? (
+            <Text className="mt-3 text-sm text-muted">
+              Giáo viên đã xử lý câu hỏi lỗi và chấm lại; câu được cho điểm hoặc
+              loại khỏi đề không tính vào số câu trả lời đúng.
+            </Text>
+          ) : null}
+          {attempt.passed != null ? (
+            <Text className="mt-3 text-sm font-bold text-brand-700">
+              {attempt.passed ? "Đạt" : "Chưa đạt"} theo ngưỡng{" "}
+              {attempt.exam.settings.passingScore} điểm.
+            </Text>
+          ) : null}
+          {attempt.essayFeedback?.map((item) => (
+            <Text key={item.questionId} className="mt-3 text-sm text-muted">
+              Câu{" "}
+              {questions.findIndex(
+                (question) => question.questionId === item.questionId,
+              ) + 1}
+              : {item.feedback}
+            </Text>
+          ))}
           {attempt.teacherReview?.status === "PUBLISHED" ? (
             <Text className="mt-4 text-sm leading-6 text-ink">
               Nhận xét giáo viên: {attempt.teacherReview.comment}
@@ -852,8 +953,7 @@ function ExamAttemptScreen({
                       {answer?.selectedOptionIds.includes(option.id)
                         ? " ← Bạn chọn"
                         : ""}
-                      {attempt.exam.settings.showCorrectAnswers &&
-                      question.question?.correctOptionIds?.includes(option.id)
+                      {question.question?.correctOptionIds?.includes(option.id)
                         ? " ✓ Đáp án"
                         : ""}
                     </Text>
@@ -865,7 +965,7 @@ function ExamAttemptScreen({
         </View>
       </Screen>
     );
-  if (!current?.question)
+  if (!current)
     return (
       <Screen>
         <ScreenState
@@ -919,12 +1019,21 @@ function ExamAttemptScreen({
             {error}
           </Text>
         ) : null}
-        {!secondsLeft ? (
+        {!canResumeAttempt(attempt) || !access.can("learning.submit") ? (
+          <Text className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+            {attempt.reviewRequired
+              ? "Lượt làm bài đang chờ rà soát. Bạn chỉ có thể xem bài làm."
+              : "Lượt làm bài này chỉ được xem, không thể sửa hoặc nộp bài."}
+          </Text>
+        ) : null}
+        {!secondsLeft &&
+        canResumeAttempt(attempt) &&
+        access.can("learning.submit") ? (
           <Text className="text-sm font-bold text-red-700">
             Hết thời gian. Đang thử nộp bài tự động.
           </Text>
         ) : null}
-        {current.question.imageEnabled && current.question.imageUrl ? (
+        {current.question?.imageEnabled && current.question.imageUrl ? (
           <QuestionImageViewer
             source={current.question.imageUrl}
             onReload={() => void load()}
@@ -932,11 +1041,12 @@ function ExamAttemptScreen({
         ) : (
           <AppCard className="p-5">
             <Text className="text-lg font-bold leading-8 text-ink">
-              {current.question.content}
+              {current.question?.content ??
+                "Câu hỏi không còn khả dụng. Liên hệ giáo viên để được xử lý."}
             </Text>
           </AppCard>
         )}
-        {current.question.type === "ESSAY" ? (
+        {current.question?.type === "ESSAY" ? (
           <TextInput
             multiline
             editable={editable}
@@ -948,7 +1058,7 @@ function ExamAttemptScreen({
             className="min-h-44 rounded-3xl bg-white p-5 text-base text-ink"
           />
         ) : (
-          current.question.options.map((option) => {
+          current.question?.options.map((option) => {
             const selected = answer.selectedOptionIds.includes(option.id);
             return (
               <Pressable
@@ -1017,6 +1127,9 @@ function ExamAttemptScreen({
         <AppButton
           label={secondsLeft ? "Nộp bài" : "Thử nộp lại"}
           loading={submitting}
+          disabled={
+            !canResumeAttempt(attempt) || !access.can("learning.submit")
+          }
           onPress={secondsLeft ? confirmFinish : () => void finish()}
         />
       </View>

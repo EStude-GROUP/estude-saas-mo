@@ -29,7 +29,10 @@ export async function readExamDraft(
               (id: unknown) => typeof id === "string",
             ) &&
             typeof answer.essayText === "string" &&
-            typeof answer.flagged === "boolean",
+            typeof answer.flagged === "boolean" &&
+            (answer.clientSequence == null ||
+              (Number.isSafeInteger(answer.clientSequence) &&
+                answer.clientSequence >= 0)),
         )
       : [];
   } catch {
