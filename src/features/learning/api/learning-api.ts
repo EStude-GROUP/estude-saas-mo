@@ -7,6 +7,7 @@ import type {
   ExamAttempt,
   ExamAttemptDetail,
   StudentCourse,
+  StudentCourseProgress,
   StudentCourseDetail,
   StudentOverview,
   TeacherAssignedClass,
@@ -14,6 +15,9 @@ import type {
   SchoolClass,
   AttendanceRecord,
   AttendanceRoster,
+  AttendanceSession,
+  AttendanceSessionDetail,
+  AttendanceVersion,
   AttendanceStatus,
   ParentEngagementOverview,
   PortalNotification,
@@ -32,6 +36,99 @@ export const learningApi = {
       `/student/courses/${encodeURIComponent(classId)}/${encodeURIComponent(subjectId)}`,
       { accessToken },
     ),
+  getStudentCourseProgress: (
+    accessToken: string,
+    classId: string,
+    subjectId: string,
+  ) =>
+    apiRequest<StudentCourseProgress>(
+      `/student/courses/${encodeURIComponent(classId)}/${encodeURIComponent(subjectId)}/progress`,
+      { accessToken },
+    ),
+  completeEmptyLesson: (accessToken: string, lessonId: string) =>
+    apiRequest(`/student/lessons/${encodeURIComponent(lessonId)}/complete`, {
+      accessToken,
+      method: "POST",
+    }),
+  getResourceAccess: (accessToken: string, resourceId: string) =>
+    apiRequest<{ url: string; kind: "FILE" | "LINK"; expiresIn: number }>(
+      `/student/lesson-resources/${encodeURIComponent(resourceId)}/access`,
+      { accessToken },
+    ),
+  getMaterialPreview: (accessToken: string, materialId: string) =>
+    apiRequest<{ url: string; expiresIn: number }>(
+      `/student/materials/${encodeURIComponent(materialId)}/preview-url`,
+      { accessToken },
+    ),
+  getAttendanceSessions: (
+    accessToken: string,
+    classId: string,
+    subjectId: string,
+    date: string,
+  ) =>
+    apiRequest<AttendanceSession[]>(
+      `/attendance/classes/${encodeURIComponent(classId)}/sessions?subjectId=${encodeURIComponent(subjectId)}&date=${encodeURIComponent(date)}`,
+      { accessToken },
+    ),
+  createAttendanceSession: (
+    accessToken: string,
+    classId: string,
+    subjectId: string,
+    date: string,
+  ) =>
+    apiRequest<AttendanceSession>(
+      `/attendance/classes/${encodeURIComponent(classId)}/sessions`,
+      {
+        accessToken,
+        method: "POST",
+        body: JSON.stringify({ subjectId, date }),
+      },
+    ),
+  getAttendanceSession: (accessToken: string, id: string) =>
+    apiRequest<AttendanceSessionDetail>(
+      `/attendance/sessions/${encodeURIComponent(id)}`,
+      { accessToken },
+    ),
+  saveAttendanceMarks: (
+    accessToken: string,
+    id: string,
+    records: Array<{
+      studentId: string;
+      status: AttendanceStatus;
+      note?: string;
+    }>,
+    version: AttendanceVersion,
+    reason?: string,
+  ) =>
+    apiRequest<{ updatedAt: string; reopenedCount: number }>(
+      `/attendance/sessions/${encodeURIComponent(id)}/records`,
+      {
+        accessToken,
+        method: "PUT",
+        body: JSON.stringify({ records, reason, ...version }),
+      },
+    ),
+  finalizeAttendanceSession: (
+    accessToken: string,
+    id: string,
+    version: AttendanceVersion,
+  ) =>
+    apiRequest(`/attendance/sessions/${encodeURIComponent(id)}/finalize`, {
+      accessToken,
+      method: "POST",
+      body: JSON.stringify(version),
+    }),
+  reopenAttendanceSession: (
+    accessToken: string,
+    id: string,
+    reason: string,
+    version: AttendanceVersion,
+  ) =>
+    apiRequest(`/attendance/sessions/${encodeURIComponent(id)}/reopen`, {
+      accessToken,
+      method: "POST",
+      body: JSON.stringify({ reason, ...version }),
+    }),
   getTeacherClasses: (accessToken: string) =>
     apiRequest<TeacherAssignedClass[]>("/teacher/assigned-classes", {
       accessToken,

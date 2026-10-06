@@ -25,6 +25,7 @@ interface HomeScreenProps {
   onOpenMenu: () => void;
   onOpenNotifications: () => void;
   onOpenExams: () => void;
+  onOpenCalendar: () => void;
   onOpenProfile: () => void;
 }
 
@@ -32,6 +33,7 @@ export function HomeScreen({
   onOpenMenu,
   onOpenNotifications,
   onOpenExams,
+  onOpenCalendar,
   onOpenProfile,
   onStudentNavigate,
 }: HomeScreenProps) {
@@ -45,6 +47,7 @@ export function HomeScreen({
         onNavigate={onStudentNavigate}
         accessToken={accessToken}
         onOpenNotifications={onOpenNotifications}
+        onOpenCalendar={onOpenCalendar}
         onOpenExams={onOpenExams}
         onOpenProfile={onOpenProfile}
       />
@@ -60,6 +63,7 @@ function StudentHome({
   accessToken,
   onOpenNotifications,
   onOpenExams,
+  onOpenCalendar,
   onOpenProfile,
 }: {
   onOpenMenu: () => void;
@@ -67,6 +71,7 @@ function StudentHome({
   accessToken: string;
   onOpenNotifications: () => void;
   onOpenExams: () => void;
+  onOpenCalendar: () => void;
   onOpenProfile: () => void;
 }) {
   const { user } = useAuth();
@@ -226,14 +231,19 @@ function StudentHome({
 
         <View className="mt-7">
           <SectionLabel
-            title="Lịch học"
+            title="Lịch học tập"
             caption={formatSelectedDate(selectedDate)}
           />
-          <InlineState
-            icon="calendar"
-            title="Thời khóa biểu chưa được đồng bộ"
-            message="Khi nhà trường cập nhật lịch học, các tiết học và phòng học sẽ xuất hiện tại đây."
-          />
+          <AppCard className="mt-3 p-4">
+            <Text className="text-sm leading-6 text-muted">
+              Xem hạn bài tập và lịch kiểm tra từ hệ thống.
+            </Text>
+            <AppButton
+              className="mt-3"
+              label="Mở lịch học tập"
+              onPress={onOpenCalendar}
+            />
+          </AppCard>
         </View>
 
         <View className="mt-7">

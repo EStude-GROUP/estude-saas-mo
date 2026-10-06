@@ -57,11 +57,44 @@ export interface LearningMaterial {
 }
 
 export interface StudentCourseTopic {
+  status?: ContentStatus;
+  createdBy?: string;
+  lessons?: Lesson[];
   id: string;
   name: string;
   description: string;
   sortOrder: number;
   materials: LearningMaterial[];
+}
+
+export type ContentStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export interface Lesson {
+  id: string;
+  topicId: string;
+  title: string;
+  description: string;
+  content: string;
+  sortOrder: number;
+  status: ContentStatus;
+  createdBy: string;
+  publishedAt: string | null;
+  availableFrom: string | null;
+  availableUntil: string | null;
+  legacy?: boolean;
+  resources: LessonResource[];
+}
+export interface LessonResource {
+  id: string;
+  lessonId: string;
+  materialId: string | null;
+  title: string;
+  description?: string;
+  type: "FILE" | "PDF" | "DOCUMENT" | "IMAGE" | "VIDEO" | "AUDIO" | "LINK";
+  linkUrl: string | null;
+  status: ContentStatus;
+  sortOrder: number;
+  legacy?: boolean;
+  material: LearningMaterial | null;
 }
 
 export interface StudentCourseDetail extends StudentCourse {
@@ -75,6 +108,34 @@ export interface StudentCourseDetail extends StudentCourse {
   } | null;
   studentCount: number;
   topics: StudentCourseTopic[];
+}
+
+export interface StudentCourseProgress {
+  classId: string;
+  subjectId: string;
+  studentId: string;
+  percent: number;
+  completedLessons: number;
+  requiredLessons: number;
+  topics: Array<{
+    id: string;
+    name: string;
+    percent: number;
+    completedLessons: number;
+    requiredLessons: number;
+    lessons: Array<{
+      id: string;
+      status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
+      required: boolean;
+      activities: Array<{
+        id: string;
+        type: "RESOURCE" | "ASSIGNMENT" | "EXAM";
+        title: string;
+        status: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED" | "EXCUSED";
+        required: boolean;
+      }>;
+    }>;
+  }>;
 }
 
 export interface DashboardMetric {
@@ -134,7 +195,8 @@ export interface StudentOverview {
   }>;
 }
 
-export type ExamStatus = "DRAFT" | "SCHEDULED" | "ONGOING" | "ENDED";
+export type ExamStatus =
+  "DRAFT" | "SCHEDULED" | "ONGOING" | "ENDED" | "ARCHIVED";
 export type StudentExamStatus =
   "UPCOMING" | "AVAILABLE" | "IN_PROGRESS" | "SUBMITTED" | "ENDED";
 export type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
@@ -146,6 +208,7 @@ export interface ExamAnswer {
   selectedOptionIds: string[];
   essayText: string;
   flagged: boolean;
+  clientSequence?: number;
 }
 
 export interface ExamQuestionOption {
@@ -203,6 +266,9 @@ export interface Exam {
     attemptsAllowed: number;
     showScoreImmediately?: boolean;
     showCorrectAnswers?: boolean;
+    answerReleasePolicy?:
+      "NEVER" | "AFTER_SUBMIT" | "AFTER_EXAM_END" | "AFTER_RESULT_PUBLISHED";
+    passingScore?: number;
   };
   requiresAccessCode?: boolean;
 }
@@ -221,6 +287,10 @@ export interface ExamAttempt {
   correctCount: number | null;
   durationSeconds: number | null;
   examCode: string | null;
+  gradingStatus?: "PARTIAL" | "FINALIZED" | null;
+  officialResultPublished?: boolean;
+  passed?: boolean | null;
+  essayFeedback?: Array<{ questionId: string; feedback: string }>;
   teacherReview?: { comment: string; status: "DRAFT" | "PUBLISHED" } | null;
 }
 
@@ -228,16 +298,49 @@ export interface ExamAttemptDetail extends ExamAttempt {
   exam: Exam;
 }
 
-export type AttendanceStatus = "PRESENT" | "ABSENT";
+export type AttendanceStatus =
+  "NOT_MARKED" | "PRESENT" | "ABSENT" | "LATE" | "EXCUSED" | "LEAVE";
 export interface AttendanceRecord {
   id: string;
   studentId: string;
   sessionDate: string;
-  markedAt: string;
+  markedAt: string | null;
   status: AttendanceStatus;
+  note?: string;
+  startTime?: string | null;
+  period?: string | null;
+  label?: string | null;
+  legacy?: boolean;
   studentName?: string;
   class?: { id: string; code: string; name: string } | null;
   subject?: { id: string; name: string } | null;
+}
+export interface AttendanceSession {
+  id: string;
+  updatedAt: string;
+  slotKey: string;
+  sessionDate: string;
+  startTime: string | null;
+  period: string | null;
+  label: string | null;
+  status: "DRAFT" | "OPEN" | "FINALIZED";
+  reopenedCount: number;
+  _count?: { recipients: number; records: number };
+}
+export interface AttendanceVersion {
+  expectedUpdatedAt: string;
+  expectedReopenedCount: number;
+}
+export interface AttendanceSessionDetail {
+  session: AttendanceSession;
+  students: Array<{
+    id: string;
+    fullName: string;
+    accountName: string;
+    status: AttendanceStatus;
+    attendance: AttendanceRecord | null;
+  }>;
+  summary: Record<AttendanceStatus, number>;
 }
 export interface AttendanceRoster {
   students: Array<

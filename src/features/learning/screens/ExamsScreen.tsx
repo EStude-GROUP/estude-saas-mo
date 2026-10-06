@@ -47,12 +47,14 @@ export function ExamsScreen({
   onExamModeChange,
   onAnalysis,
   initialExamId,
+  onDeepLinkHandled,
   initialAttemptId,
   onBack,
 }: {
   onExamModeChange?: (active: boolean) => void;
   onAnalysis?: (id: string) => void;
-  initialExamId?: string;
+  initialExamId?: string | null;
+  onDeepLinkHandled?: () => void;
   initialAttemptId?: string;
   onBack?: () => void;
 }) {
@@ -78,10 +80,13 @@ export function ExamsScreen({
         (filter === "all" || item.studentStatus === filter),
     ) ?? [];
   const teacher = user?.role === "TEACHER";
+  const deepLinkHandledRef = useRef(onDeepLinkHandled);
+  deepLinkHandledRef.current = onDeepLinkHandled;
 
   useEffect(() => {
     if (!initialExamId || !accessToken) return;
     let live = true;
+    setEntryError("");
     void learningApi
       .getExam(accessToken, initialExamId)
       .then((exam) => {
@@ -92,6 +97,9 @@ export function ExamsScreen({
           setEntryError(
             error instanceof Error ? error.message : "Không thể tải bài thi",
           );
+      })
+      .finally(() => {
+        if (live) deepLinkHandledRef.current?.();
       });
     return () => {
       live = false;

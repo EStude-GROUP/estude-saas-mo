@@ -15,6 +15,7 @@ import { LoginScreen } from "@/features/auth/screens/LoginScreen";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { HomeScreen } from "@/features/home/screens/HomeScreen";
 import { ChatScreen } from "@/features/learning/screens/ChatScreen";
+import { CalendarScreen } from "@/features/learning/screens/CalendarScreen";
 import { CoursesScreen } from "@/features/learning/screens/CoursesScreen";
 import { ExamsScreen } from "@/features/learning/screens/ExamsScreen";
 import { EditProfileScreen } from "@/features/profile/screens/EditProfileScreen";
@@ -36,6 +37,7 @@ import type { StudentNavigate, StudentRoute } from "./student-routes";
 import type { UserRole } from "@/types/auth";
 
 type TabName =
+  | "calendar"
   | "grades"
   | "plans"
   | "review"
@@ -53,6 +55,7 @@ type TabName =
   | "insights"
   | "profile";
 const studentOnlyTabs = new Set<TabName>([
+  "calendar",
   "grades",
   "plans",
   "review",
@@ -72,6 +75,7 @@ const tabs: Array<{
   { id: "home", label: "Trang chủ", icon: "home" },
   { id: "courses", label: "Lớp học", icon: "book-open" },
   { id: "exams", label: "Bài thi", icon: "edit-3" },
+  { id: "calendar", label: "Lịch", icon: "calendar" },
   { id: "activity", label: "Thông báo", icon: "bell" },
   { id: "profile", label: "Cá nhân", icon: "user" },
 ];
@@ -89,7 +93,11 @@ export function AppNavigator() {
   const route = studentRoutes[studentRoutes.length - 1];
   const goBack = () => setStudentRoutes((current) => current.slice(0, -1));
   const navigateStudent: StudentNavigate = (next) => {
-    if (["activity", "courses", "exams", "study-coach"].includes(next.screen)) {
+    if (
+      ["activity", "courses", "exams", "calendar", "study-coach"].includes(
+        next.screen,
+      )
+    ) {
       setStudentRoutes([]);
       setActiveTab(next.screen as TabName);
     } else setStudentRoutes((current) => [...current, next]);
@@ -173,6 +181,7 @@ export function AppNavigator() {
                 onOpenMenu={openMenu}
                 onOpenNotifications={() => setActiveTab("activity")}
                 onOpenExams={() => setActiveTab("exams")}
+                onOpenCalendar={() => changeTab("calendar")}
                 onOpenProfile={() => changeTab("profile")}
                 onStudentNavigate={navigateStudent}
               />
@@ -189,6 +198,13 @@ export function AppNavigator() {
                 onExamModeChange={setExamMode}
                 onAnalysis={(attemptId) =>
                   navigateStudent({ screen: "analysis", attemptId })
+                }
+              />
+            ) : null}
+            {displayedTab === "calendar" ? (
+              <CalendarScreen
+                onOpenExam={(examId) =>
+                  navigateStudent({ screen: "exam", examId })
                 }
               />
             ) : null}
@@ -296,7 +312,11 @@ export function AppNavigator() {
         )}
       </StudentAccess>
       {!examMode && !profilePanel ? (
-        <BottomTabBar activeTab={displayedTab} onChange={changeTab} />
+        <BottomTabBar
+          activeTab={displayedTab}
+          role={user.role}
+          onChange={changeTab}
+        />
       ) : null}
       <MoreMenu
         open={menuOpen}
@@ -315,9 +335,11 @@ export function AppNavigator() {
 
 function BottomTabBar({
   activeTab,
+  role,
   onChange,
 }: {
   activeTab: TabName;
+  role: UserRole;
   onChange: (tab: TabName) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -328,44 +350,46 @@ function BottomTabBar({
       style={{ paddingBottom: Math.max(insets.bottom, 12) }}
     >
       <View className="flex-row justify-around rounded-[28px] bg-white px-2 py-2 shadow-lg">
-        {tabs.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <Pressable
-              key={tab.id}
-              accessibilityRole="tab"
-              accessibilityLabel={tab.label}
-              accessibilityState={{ selected: active }}
-              onPress={() => {
-                LayoutAnimation.configureNext({
-                  duration: 160,
-                  update: { type: LayoutAnimation.Types.easeInEaseOut },
-                  create: {
-                    type: LayoutAnimation.Types.easeInEaseOut,
-                    property: LayoutAnimation.Properties.opacity,
-                  },
-                  delete: {
-                    type: LayoutAnimation.Types.easeInEaseOut,
-                    property: LayoutAnimation.Properties.opacity,
-                  },
-                });
-                onChange(tab.id);
-              }}
-              className={`h-12 flex-row items-center justify-center rounded-full ${active ? "bg-brand-600 px-3" : "w-11"}`}
-            >
-              <Feather
-                name={tab.icon}
-                size={20}
-                color={active ? colors.white : colors.subtle}
-              />
-              {active ? (
-                <Text className="ml-1.5 text-xs font-bold text-white">
-                  {tab.label}
-                </Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
+        {tabs
+          .filter((tab) => tab.id !== "calendar" || role === "STUDENT")
+          .map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <Pressable
+                key={tab.id}
+                accessibilityRole="tab"
+                accessibilityLabel={tab.label}
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  LayoutAnimation.configureNext({
+                    duration: 160,
+                    update: { type: LayoutAnimation.Types.easeInEaseOut },
+                    create: {
+                      type: LayoutAnimation.Types.easeInEaseOut,
+                      property: LayoutAnimation.Properties.opacity,
+                    },
+                    delete: {
+                      type: LayoutAnimation.Types.easeInEaseOut,
+                      property: LayoutAnimation.Properties.opacity,
+                    },
+                  });
+                  onChange(tab.id);
+                }}
+                className={`h-12 flex-row items-center justify-center rounded-full ${active ? "bg-brand-600 px-3" : "w-11"}`}
+              >
+                <Feather
+                  name={tab.icon}
+                  size={20}
+                  color={active ? colors.white : colors.subtle}
+                />
+                {active ? (
+                  <Text className="ml-1.5 text-xs font-bold text-white">
+                    {tab.label}
+                  </Text>
+                ) : null}
+              </Pressable>
+            );
+          })}
       </View>
     </View>
   );
@@ -376,6 +400,7 @@ const menuByRole: Record<
   Array<{ icon: keyof typeof Feather.glyphMap; label: string; target: TabName }>
 > = {
   STUDENT: [
+    { icon: "calendar", label: "Lịch học tập", target: "calendar" },
     { icon: "cpu", label: "AI Study Coach", target: "study-coach" },
     { icon: "help-circle", label: "Quiz AI Study Coach", target: "study-quiz" },
     { icon: "layers", label: "Ôn tập bằng Flashcards", target: "flashcards" },

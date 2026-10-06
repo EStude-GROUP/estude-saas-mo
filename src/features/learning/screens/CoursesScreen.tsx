@@ -6,6 +6,7 @@ import {
   DataState as StudentDataState,
 } from "@/features/student/components/StudentUI";
 import { Pressable, View } from "react-native";
+import { CourseContentScreen } from "./CourseContentScreen";
 import { Feather } from "@expo/vector-icons";
 import { AppText as Text } from "@/components/ui/Typography";
 
@@ -48,6 +49,7 @@ function StudentCourses({
     () => learningApi.getStudentCourses(accessToken),
     [accessToken],
   );
+  const [selected, setSelected] = useState<StudentCourse | null>(null);
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("all");
   const classes = Array.from(
@@ -63,6 +65,14 @@ function StudentCourses({
           .toLocaleLowerCase("vi")
           .includes(query.toLocaleLowerCase("vi")),
     ) ?? [];
+  if (selected)
+    return (
+      <CourseContentScreen
+        course={selected}
+        accessToken={accessToken}
+        onBack={() => setSelected(null)}
+      />
+    );
   return (
     <StudentPage
       title="Môn học"
@@ -90,7 +100,11 @@ function StudentCourses({
           <Pressable
             key={course.id}
             accessibilityRole="button"
-            onPress={() => onOpenCourse?.(course.classId, course.subjectId)}
+            onPress={() =>
+              onOpenCourse
+                ? onOpenCourse(course.classId, course.subjectId)
+                : setSelected(course)
+            }
           >
             <StudentCourseCard course={course} index={index} />
           </Pressable>

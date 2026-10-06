@@ -1,4 +1,6 @@
 export type GradeMark = number | "PASS" | "FAIL" | null;
+export type GradeEvaluationStatus =
+  "NOT_GRADED" | "GRADED" | "MISSING" | "EXCUSED";
 export interface GradeMarks {
   regular: GradeMark[];
   midterm: GradeMark;
@@ -93,7 +95,24 @@ export interface GradeReport {
         comment: string;
         updatedAt: string | null;
         outcome: GradeOutcome;
+        // The server returns only published activity grades to students/parents.
+        items: Array<{
+          id: string;
+          title: string;
+          sourceType: "ASSIGNMENT" | "EXAM" | "MANUAL" | "LEGACY";
+          sourceId: string | null;
+          maxScore: number;
+          officialSlot: string | null;
+          evaluationStatus: GradeEvaluationStatus;
+          publicationStatus: "PUBLISHED";
+          score: number | null;
+          assessment: "PASS" | "FAIL" | null;
+          sourceAttemptId: string | null;
+          publishedAt: string;
+        }>;
       }>;
     }>;
   }>;
 }
+
+export type StudentGradeReport = GradeReport;

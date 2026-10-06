@@ -4,7 +4,7 @@ Phạm vi: các trang học sinh của `estude-frontend`. App chỉ đăng nhậ
 
 ## Điều hướng và quyền
 
-Năm tab chính: Trang chủ, Lớp học, Bài thi, Thông báo, Cá nhân. Menu và lối tắt mở Chat lớp, Sổ điểm, Lộ trình học, Ôn tập và Study Coach. Chi tiết môn, bài thi, phân tích, bài luyện và tài liệu có ngăn xếp quay lại. Khi làm bài thi, app ẩn thanh tab và xác nhận trước khi rời màn hình.
+Sáu tab chính: Trang chủ, Lớp học, Bài thi, Lịch, Thông báo, Cá nhân. Menu và lối tắt mở Chat lớp, Sổ điểm, Lộ trình học, Ôn tập và Study Coach. Chi tiết môn, bài thi, phân tích, bài luyện và tài liệu có ngăn xếp quay lại. Lịch mở bài thi bằng ngăn xếp này, giữ luồng làm bài, kết quả và phân tích. Khi làm bài thi, app ẩn thanh tab và xác nhận trước khi rời màn hình.
 
 `StudentWorkspace` và `studentRouteFromUrl` ánh xạ các action URL của thông báo/lộ trình vào màn hình tương ứng, giữ class/subject/material context. Chỉ đường dẫn học sinh được hỗ trợ mới được mở; URL ngoài không điều khiển điều hướng. Đây là điều hướng nội bộ, chưa cấu hình Universal Links/App Links cấp hệ điều hành.
 
@@ -20,7 +20,17 @@ Năm tab chính: Trang chủ, Lớp học, Bài thi, Thông báo, Cá nhân. Men
 | Học liệu của môn                       | `CourseDetailScreen` | `GET /student/materials/:id/preview-url`, `/download-url`; xem bằng trình đọc, tải/chia sẻ file native                 |
 | `/student/grades`                      | `GradesScreen`       | `GET /gradebooks/students/me`; năm học, lớp, học kỳ/cả năm, điểm thành phần, mức đánh giá, điều chỉnh và nhận xét      |
 
-Điểm `0` được giữ nguyên; chưa đủ đánh giá không hiển thị thành `0`. Đánh giá Đạt/Chưa đạt và điểm số được trình bày theo contract backend. Thời khóa biểu mẫu trên frontend không được đưa vào dữ liệu production vì chưa có API.
+Điểm `0` được giữ nguyên; chưa đủ đánh giá không hiển thị thành `0`. Đánh giá Đạt/Chưa đạt và điểm số được trình bày theo contract backend. Contract sổ điểm giữ cả điểm thành phần và các activity grade đã công bố; backend lọc quyền và trạng thái công bố.
+
+Tab **Bài học & tiến độ** trong `CourseDetailScreen` dùng `CourseContentScreen`: Topic → Lesson → Resource, nội dung bài học, tiến độ tổng/mỗi chủ đề/mỗi hoạt động, `GET /student/courses/:classId/:subjectId/progress`, `GET /student/lesson-resources/:id/access` và `POST /student/lessons/:id/complete`. Học liệu legacy tiếp tục dùng preview URL. Các tab tổng quan, học liệu tải/chia sẻ, bài thi, ôn tập và chat lớp được giữ.
+
+## Lịch học tập và bài tập
+
+`CalendarScreen` dùng `GET /student/calendar?from=...&to=...`, lọc theo ngày/tháng và múi giờ backend, hiển thị hạn bài tập và khoảng thời gian bài thi. Có thể mở chi tiết bài tập qua `assignmentApi.detail` và mở bài thi trong app. Đây là dữ liệu backend, không dùng thời khóa biểu mẫu.
+
+API/types bài tập trong `assignment-api.ts` và `assignment.ts` hỗ trợ active/history, detail, idempotent submit, upload/confirm và private file access. **UI nộp bài tập native chưa triển khai**; màn chi tiết trong lịch hướng dẫn dùng Web để nộp. UI chấm bài và soạn/publish/archive nội dung của giáo viên chưa thuộc phạm vi app học sinh.
+
+Điểm danh hỗ trợ `NOT_MARKED`, `PRESENT`, `ABSENT`, `LATE`, `EXCUSED`, `LEAVE`, ghi chú và giờ buổi học. Các API quản lý buổi, lưu/chốt/mở lại kèm version từ nhánh LMS được giữ; app tiếp tục chỉ cho học sinh đăng nhập.
 
 ## Bài thi và ôn tập
 
@@ -88,6 +98,6 @@ Token native lưu bằng SecureStore; web dùng sessionStorage. Refresh token th
 
 - Kiểm thử trên Android/iPhone thật, đặc biệt bàn phím, background/resume, file picker, tải/chia sẻ PDF, avatar và socket khi đổi mạng.
 - Universal Links/App Links và push notification hệ điều hành chưa thuộc lần chuyển đổi này; app có danh sách thông báo backend.
-- Thời khóa biểu và recovery cần backend. Các chức năng mới của giáo viên/admin/phụ huynh không nằm trong phạm vi migration học sinh.
+- Thời khóa biểu tiết/phòng học và recovery cần backend; lịch hạn bài tập/bài thi đã có API. Các chức năng mới của giáo viên/admin/phụ huynh không nằm trong phạm vi migration học sinh.
 
-Kết quả kiểm tra cụ thể nằm trong [STUDENT_MIGRATION_QA.md](STUDENT_MIGRATION_QA.md).
+Kiểm tra mobile bằng `npm run typecheck`, `npm run test:student` và `npm run export:check`.

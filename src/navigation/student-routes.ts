@@ -20,6 +20,7 @@ export type StudentRoute =
   | { screen: "plans" }
   | { screen: "review" }
   | { screen: "activity" }
+  | { screen: "calendar" }
   | { screen: "courses" }
   | { screen: "exams" }
   | { screen: "study-coach" }
@@ -105,6 +106,7 @@ export function studentRouteFromUrl(
       };
     if (parts.length > 2) return null;
     if (
+      area === "calendar" ||
       area === "courses" ||
       area === "exams" ||
       area === "grades" ||

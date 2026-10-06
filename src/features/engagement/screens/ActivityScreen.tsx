@@ -15,10 +15,12 @@ import { AppTextField } from "@/components/ui/AppTextField";
 import { ScreenState } from "@/components/ui/ScreenState";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { learningApi } from "@/features/learning/api/learning-api";
+import { ApiError } from "@/lib/api-client";
 import { colors } from "@/theme/colors";
 import type {
   AttendanceRecord,
-  AttendanceRoster,
+  AttendanceSession,
+  AttendanceSessionDetail,
   AttendanceStatus,
   ParentEngagementOverview,
   PortalNotification,
@@ -37,6 +39,22 @@ import {
   studentRouteFromUrl,
   type StudentNavigate,
 } from "@/navigation/student-routes";
+
+const attendanceLabels: Record<AttendanceStatus, string> = {
+  NOT_MARKED: "Chưa điểm danh",
+  PRESENT: "Có mặt",
+  ABSENT: "Vắng",
+  LATE: "Đi muộn",
+  EXCUSED: "Vắng có phép",
+  LEAVE: "Nghỉ phép",
+};
+const markableStatuses: AttendanceStatus[] = [
+  "PRESENT",
+  "ABSENT",
+  "LATE",
+  "EXCUSED",
+  "LEAVE",
+];
 
 export function ActivityScreen({
   onNavigate,
@@ -162,8 +180,10 @@ function StudentActivity({
               onChange={setFilter}
               items={[
                 { id: "all", label: "Tất cả" },
-                { id: "PRESENT", label: "Có mặt" },
-                { id: "ABSENT", label: "Vắng" },
+                ...Object.entries(attendanceLabels).map(([id, label]) => ({
+                  id,
+                  label,
+                })),
               ]}
             />
             <Chips
@@ -200,18 +220,27 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
   const [classes, setClasses] = useState<TeacherAssignedClass[]>([]);
   const [classId, setClassId] = useState("");
   const [subjectId, setSubjectId] = useState("");
-  const [roster, setRoster] = useState<AttendanceRoster | null>(null);
+  const [sessions, setSessions] = useState<AttendanceSession[]>([]);
+  const [session, setSession] = useState<AttendanceSessionDetail | null>(null);
   const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>(
     {},
   );
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [stale, setStale] = useState(false);
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"attendance" | "message">("attendance");
   const [audience, setAudience] = useState<"STUDENTS" | "PARENTS">("STUDENTS");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const date = new Date().toISOString().slice(0, 10);
+  const date = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
   const selectedClass = classes.find((item) => item.id === classId);
   useEffect(() => {
     void learningApi
@@ -229,18 +258,12 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
   useEffect(() => {
     if (!classId || !subjectId || mode !== "attendance") return;
     setLoading(true);
+    setSession(null);
     void learningApi
-      .getClassAttendance(accessToken, classId, subjectId, date)
-      .then((result) => {
-        setRoster(result);
-        setStatuses(
-          Object.fromEntries(
-            result.students.map((student) => [
-              student.id,
-              student.attendance?.status ?? "PRESENT",
-            ]),
-          ),
-        );
+      .getAttendanceSessions(accessToken, classId, subjectId, date)
+      .then((items) => {
+        setSessions(items);
+        setError("");
       })
       .catch((cause: unknown) =>
         setError(
@@ -249,30 +272,162 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
       )
       .finally(() => setLoading(false));
   }, [accessToken, classId, date, mode, subjectId]);
-  const summary = useMemo(
-    () => Object.values(statuses).filter((value) => value === "PRESENT").length,
-    [statuses],
-  );
-  async function saveAttendance() {
-    if (!roster) return;
+  async function loadSession(id: string) {
+    const detail = await learningApi.getAttendanceSession(accessToken, id);
+    setSession(detail);
+    setStale(false);
+    setStatuses(
+      Object.fromEntries(
+        detail.students.map((student) => [student.id, student.status]),
+      ),
+    );
+    setNotes(
+      Object.fromEntries(
+        detail.students.map((student) => [
+          student.id,
+          student.attendance?.note ?? "",
+        ]),
+      ),
+    );
+  }
+  async function createSession() {
     setSaving(true);
     try {
-      await learningApi.saveClassAttendance(
+      const created = await learningApi.createAttendanceSession(
         accessToken,
         classId,
         subjectId,
         date,
-        roster.students.map((student) => ({
-          studentId: student.id,
-          status: statuses[student.id] ?? "PRESENT",
-        })),
       );
-      Alert.alert("Đã lưu", "Điểm danh đã được đồng bộ.");
+      setSessions((items) => [...items, created]);
+      await loadSession(created.id);
     } catch (cause) {
       Alert.alert(
-        "Không thể lưu",
+        "Không thể tạo buổi",
         cause instanceof Error ? cause.message : "Vui lòng thử lại.",
       );
+    } finally {
+      setSaving(false);
+    }
+  }
+  const version = session
+    ? {
+        expectedUpdatedAt: session.session.updatedAt,
+        expectedReopenedCount: session.session.reopenedCount,
+      }
+    : null;
+  const changedMarks = () =>
+    session?.students
+      .filter(
+        (student) =>
+          statuses[student.id] !== student.status ||
+          (notes[student.id] ?? "") !== (student.attendance?.note ?? ""),
+      )
+      .map((student) => ({
+        studentId: student.id,
+        status: statuses[student.id],
+        note: notes[student.id] ?? "",
+      })) ?? [];
+  function mutationError(cause: unknown) {
+    if (cause instanceof ApiError && [409, 403].includes(cause.status)) {
+      setStale(true);
+      Alert.alert(
+        "Cần kiểm tra dữ liệu mới",
+        cause.message +
+          "\nCác lựa chọn trên màn hình vẫn được giữ. Tải lại sẽ bỏ các chỉnh sửa này.",
+        [
+          { text: "Giữ để đối chiếu", style: "cancel" },
+          {
+            text: "Tải lại",
+            onPress: () => {
+              if (session)
+                void loadSession(session.session.id).catch((error: unknown) =>
+                  setError(
+                    error instanceof Error
+                      ? error.message
+                      : "Không thể tải lại",
+                  ),
+                );
+            },
+          },
+        ],
+      );
+    } else
+      Alert.alert(
+        "Không thể cập nhật",
+        cause instanceof Error ? cause.message : "Vui lòng thử lại.",
+      );
+  }
+  async function saveAttendance() {
+    if (!session || !version || saving || stale) return;
+    setSaving(true);
+    try {
+      const records = changedMarks();
+      if (!records.length) {
+        Alert.alert("Không có thay đổi");
+        return;
+      }
+      await learningApi.saveAttendanceMarks(
+        accessToken,
+        session.session.id,
+        records,
+        version,
+        session.session.reopenedCount ? reason : undefined,
+      );
+      await loadSession(session.session.id);
+      Alert.alert("Đã lưu", "Các thay đổi đã được ghi nhận.");
+    } catch (cause) {
+      mutationError(cause);
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function finalizeSession() {
+    if (!session || !version || saving || stale) return;
+    setSaving(true);
+    try {
+      const records = changedMarks();
+      const saved = records.length
+        ? await learningApi.saveAttendanceMarks(
+            accessToken,
+            session.session.id,
+            records,
+            version,
+            reason,
+          )
+        : null;
+      await learningApi.finalizeAttendanceSession(
+        accessToken,
+        session.session.id,
+        saved
+          ? {
+              expectedUpdatedAt: saved.updatedAt,
+              expectedReopenedCount: saved.reopenedCount,
+            }
+          : version,
+      );
+      await loadSession(session.session.id);
+      Alert.alert("Đã chốt", "Học sinh và phụ huynh có thể xem kết quả.");
+    } catch (cause) {
+      mutationError(cause);
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function reopenSession() {
+    if (!session || !version || saving || stale) return;
+    setSaving(true);
+    try {
+      await learningApi.reopenAttendanceSession(
+        accessToken,
+        session.session.id,
+        reason,
+        version,
+      );
+      await loadSession(session.session.id);
+      Alert.alert("Đã mở lại", "Khi sửa điểm danh, hãy giữ lý do điều chỉnh.");
+    } catch (cause) {
+      mutationError(cause);
     } finally {
       setSaving(false);
     }
@@ -323,7 +478,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
     );
   return (
     <Screen scrollable className="pb-32 pt-4">
-      <AppHeader eyebrow="Giáo viên" title="Lớp học hôm nay" />
+      <AppHeader eyebrow="Giáo viên" title="Điểm danh lớp" />
       <View className="mt-6 flex-row rounded-3xl bg-white p-1 shadow-sm">
         <ModeButton
           label="Điểm danh"
@@ -370,59 +525,132 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
         </Text>
       ) : null}
       {mode === "attendance" ? (
-        <Section
-          title={`Điểm danh · ${summary}/${roster?.students.length ?? 0} có mặt`}
-        >
+        <Section title={`Buổi điểm danh · ${date}`}>
           {loading ? (
             <ScreenState loading />
-          ) : roster?.students.length ? (
+          ) : (
             <>
-              <View className="gap-3">
-                {roster.students.map((student) => {
-                  const present = statuses[student.id] !== "ABSENT";
-                  return (
-                    <Pressable
-                      key={student.id}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: present }}
-                      onPress={() =>
-                        setStatuses((current) => ({
-                          ...current,
-                          [student.id]: present ? "ABSENT" : "PRESENT",
-                        }))
-                      }
-                      className={`min-h-20 flex-row items-center rounded-3xl p-4 ${present ? "bg-emerald-50" : "bg-red-50"}`}
-                    >
-                      <View
-                        className={`size-11 items-center justify-center rounded-full ${present ? "bg-emerald-100" : "bg-red-100"}`}
-                      >
-                        <Feather
-                          name={present ? "check" : "x"}
-                          size={20}
-                          color={present ? "#047857" : "#be123c"}
-                        />
-                      </View>
-                      <View className="ml-3 flex-1">
+              <View className="flex-row flex-wrap gap-2">
+                {sessions.map((item) => (
+                  <Chip
+                    key={item.id}
+                    label={`${item.startTime || item.period || item.label || "Buổi mặc định"} · ${item.status}`}
+                    active={item.id === session?.session.id}
+                    onPress={() => {
+                      void loadSession(item.id).catch((cause: unknown) =>
+                        setError(
+                          cause instanceof Error
+                            ? cause.message
+                            : "Không thể tải buổi",
+                        ),
+                      );
+                    }}
+                  />
+                ))}
+              </View>
+              {!sessions.some((item) => item.slotKey === "DEFAULT") ? (
+                <AppButton
+                  className="mt-4"
+                  label="Tạo buổi mặc định"
+                  loading={saving}
+                  onPress={() => void createSession()}
+                />
+              ) : null}
+              {session ? (
+                <>
+                  <Text className="mt-4 text-sm font-semibold text-muted">
+                    Trạng thái: {session.session.status} · Chưa điểm danh:{" "}
+                    {session.summary.NOT_MARKED}
+                  </Text>
+                  <View className="mt-3 gap-3">
+                    {session.students.map((student) => (
+                      <AppCard key={student.id} className="p-4">
                         <Text className="font-bold text-ink">
                           {student.fullName}
                         </Text>
                         <Text className="mt-1 text-xs text-muted">
-                          {student.accountName} · {present ? "Có mặt" : "Vắng"}
+                          {student.accountName} ·{" "}
+                          {
+                            attendanceLabels[
+                              statuses[student.id] ?? "NOT_MARKED"
+                            ]
+                          }
                         </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <AppButton
-                className="mt-5"
-                label="Lưu điểm danh"
-                loading={saving}
-                onPress={() => void saveAttendance()}
-              />
+                        {session.session.status === "OPEN" ? (
+                          <>
+                            <View className="mt-3 flex-row flex-wrap gap-2">
+                              {markableStatuses.map((status) => (
+                                <Chip
+                                  key={status}
+                                  label={attendanceLabels[status]}
+                                  active={statuses[student.id] === status}
+                                  onPress={() => {
+                                    if (!saving && !stale)
+                                      setStatuses((current) => ({
+                                        ...current,
+                                        [student.id]: status,
+                                      }));
+                                  }}
+                                />
+                              ))}
+                            </View>
+                            <AppTextField
+                              label="Ghi chú"
+                              value={notes[student.id] ?? ""}
+                              onChangeText={(value) => {
+                                if (!saving && !stale)
+                                  setNotes((current) => ({
+                                    ...current,
+                                    [student.id]: value,
+                                  }));
+                              }}
+                              placeholder="Ghi chú nếu cần"
+                            />
+                          </>
+                        ) : null}
+                      </AppCard>
+                    ))}
+                  </View>
+                  {session.session.reopenedCount ||
+                  session.session.status === "FINALIZED" ? (
+                    <AppTextField
+                      label="Lý do mở lại/điều chỉnh"
+                      value={reason}
+                      onChangeText={setReason}
+                      placeholder="Nhập lý do tối thiểu 3 ký tự"
+                    />
+                  ) : null}
+                  {session.session.status === "OPEN" ? (
+                    <>
+                      <AppButton
+                        className="mt-5"
+                        label="Lưu thay đổi"
+                        loading={saving}
+                        disabled={stale}
+                        onPress={() => void saveAttendance()}
+                      />
+                      <AppButton
+                        className="mt-3"
+                        label="Chốt buổi"
+                        loading={saving}
+                        disabled={stale}
+                        onPress={() => void finalizeSession()}
+                      />
+                    </>
+                  ) : session.session.status === "FINALIZED" ? (
+                    <AppButton
+                      className="mt-5"
+                      label="Mở lại để sửa"
+                      loading={saving}
+                      disabled={stale}
+                      onPress={() => void reopenSession()}
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <Empty text="Chọn hoặc tạo một buổi để điểm danh." />
+              )}
             </>
-          ) : (
-            <Empty text="Lớp chưa có học sinh." />
           )}
         </Section>
       ) : (
@@ -671,12 +899,18 @@ function AttendanceCard({ item }: { item: AttendanceRecord }) {
   return (
     <AppCard className="mb-3 flex-row items-center p-4">
       <View
-        className={`size-11 items-center justify-center rounded-full ${present ? "bg-emerald-50" : "bg-red-50"}`}
+        className={`size-11 items-center justify-center rounded-full ${present ? "bg-emerald-50" : item.status === "ABSENT" ? "bg-red-50" : "bg-amber-50"}`}
       >
         <Feather
-          name={present ? "check" : "x"}
+          name={present ? "check" : item.status === "ABSENT" ? "x" : "clock"}
           size={20}
-          color={present ? "#047857" : "#be123c"}
+          color={
+            present
+              ? "#047857"
+              : item.status === "ABSENT"
+                ? "#be123c"
+                : "#a16207"
+          }
         />
       </View>
       <View className="ml-3 flex-1">
@@ -684,9 +918,15 @@ function AttendanceCard({ item }: { item: AttendanceRecord }) {
           {item.studentName || item.subject?.name || "Điểm danh"}
         </Text>
         <Text className="mt-1 text-sm text-muted">
-          {present ? "Có mặt" : "Vắng"} ·{" "}
-          {new Date(item.sessionDate).toLocaleDateString("vi-VN")}
+          {attendanceLabels[item.status]} ·{" "}
+          {new Date(item.sessionDate).toLocaleDateString("vi-VN", {
+            timeZone: "UTC",
+          })}
+          {item.startTime ? ` · ${item.startTime}` : ""}
         </Text>
+        {item.note ? (
+          <Text className="mt-1 text-xs text-muted">{item.note}</Text>
+        ) : null}
       </View>
     </AppCard>
   );

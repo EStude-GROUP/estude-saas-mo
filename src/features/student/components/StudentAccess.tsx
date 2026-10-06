@@ -54,6 +54,7 @@ export function studentScreenPermission(screen: string): string | null {
   if (
     [
       "home",
+      "calendar",
       "courses",
       "course",
       "exams",

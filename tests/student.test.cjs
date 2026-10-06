@@ -33,6 +33,8 @@ test('notification routes retain course/document context and reject external or 
   assert.equal(route('/student/exams/1/delete'), null);
   assert.equal(route('/student/courses/%2fadmin/2'), null);
   assert.equal(route('/student/unknown'), null);
+  assert.equal(route('/student/calendar').screen, 'calendar');
+  assert.equal(route('/student/calendar/unknown'), null);
   assert.equal(route('/student/courses/c/s?materialId=m').materialId, 'm');
   assert.equal(route('/student/attempts/a/study?tab=practice').screen, 'analysis');
   assert.equal(route('/student/learning-plans/p/practice').planId, 'p');
@@ -156,4 +158,64 @@ test("mobile session restoration rejects non-student accounts returned by auth/m
   for (role of ["TEACHER", "ADMIN", "PARENT"]) {
     await assert.rejects(auth.getCurrentUser("test-token"), error => error.status === 403);
   }
+});
+
+test('merged LMS contracts keep calendar, lesson access and attendance concurrency', async () => {
+  const { context, load } = sandbox();
+  const calls = [];
+  context.fetch = async (url, options) => {
+    const address = new URL(url);
+    calls.push({ path: address.pathname, params: address.searchParams,
+      method: options.method ?? 'GET', body: options.body ? JSON.parse(options.body) : null });
+    return response({});
+  };
+  const { learningApi } = load('@/features/learning/api/learning-api');
+  const { calendarApi } = load('@/features/learning/api/calendar-api');
+  await calendarApi.range('t', '2026-10-01', '2026-10-31');
+  await learningApi.getStudentCourseProgress('t', 'class/1', 'subject/1');
+  await learningApi.getResourceAccess('t', 'resource/1');
+  await learningApi.completeEmptyLesson('t', 'lesson/1');
+  const version = { expectedUpdatedAt: '2026-10-06T09:00:00.000Z', expectedReopenedCount: 1 };
+  const records = [{ studentId: 'student', status: 'LATE', note: 'Đi muộn' }];
+  await learningApi.saveAttendanceMarks('t', 'session/1', records, version, 'Điều chỉnh');
+  await learningApi.finalizeAttendanceSession('t', 'session/1', version);
+  await learningApi.reopenAttendanceSession('t', 'session/1', 'Cập nhật', version);
+  assert.equal(calls[0].path, '/api/v1/student/calendar');
+  assert.equal(calls[0].params.get('from'), '2026-10-01');
+  assert.equal(calls[0].params.get('to'), '2026-10-31');
+  assert.equal(calls[1].path, '/api/v1/student/courses/class%2F1/subject%2F1/progress');
+  assert.equal(calls[2].path, '/api/v1/student/lesson-resources/resource%2F1/access');
+  assert.equal(calls[3].path, '/api/v1/student/lessons/lesson%2F1/complete');
+  assert.equal(calls[3].method, 'POST');
+  assert.equal(calls[4].path, '/api/v1/attendance/sessions/session%2F1/records');
+  assert.equal(calls[4].method, 'PUT');
+  assert.deepEqual(calls[4].body, { records, reason: 'Điều chỉnh', ...version });
+  assert.equal(calls[5].method, 'POST');
+  assert.equal(calls[5].path, '/api/v1/attendance/sessions/session%2F1/finalize');
+  assert.deepEqual(calls[5].body, version);
+  assert.equal(calls[6].path, '/api/v1/attendance/sessions/session%2F1/reopen');
+  assert.deepEqual(calls[6].body, { reason: 'Cập nhật', ...version });
+});
+
+test('merged learning API preserves local chat pagination and file attachments', async () => {
+  const { context, load } = sandbox();
+  const calls = [];
+  context.fetch = async (url, options) => {
+    calls.push({ url: new URL(url), method: options.method ?? 'GET', body: options.body });
+    return response({});
+  };
+  const { learningApi } = load('@/features/learning/api/learning-api');
+  await learningApi.getChatMessages('t', 'class/1', { before: '2026-10-06T09:00:00Z', beforeId: 'message' });
+  const payload = { fileName: 'notes.pdf', contentType: 'application/pdf', size: 100 };
+  await learningApi.chatUploadUrl('t', 'class/1', payload);
+  await learningApi.chatAttachmentUrl('t', 'attachment/1', true);
+  assert.equal(calls[0].url.pathname, '/api/v1/classes/class%2F1/chat/messages');
+  assert.equal(calls[0].url.searchParams.get('limit'), '40');
+  assert.equal(calls[0].url.searchParams.get('beforeId'), 'message');
+  assert.equal(calls[0].url.searchParams.get('before'), '2026-10-06T09:00:00Z');
+  assert.equal(calls[1].url.pathname, '/api/v1/classes/class%2F1/chat/attachments/upload-url');
+  assert.equal(calls[1].method, 'POST');
+  assert.deepEqual(JSON.parse(calls[1].body), payload);
+  assert.equal(calls[2].url.pathname, '/api/v1/classes/chat/attachments/attachment%2F1/url');
+  assert.equal(calls[2].url.searchParams.get('preview'), 'true');
 });

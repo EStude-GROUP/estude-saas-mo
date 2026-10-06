@@ -5,6 +5,7 @@ import { AppButton } from "@/components/ui/AppButton";
 import { AppText as Text } from "@/components/ui/Typography";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { learningApi } from "@/features/learning/api/learning-api";
+import { CourseContentScreen } from "@/features/learning/screens/CourseContentScreen";
 import { studentApi } from "@/features/student/api/student-api";
 import {
   StudentPage,
@@ -94,12 +95,21 @@ export function CourseDetailScreen({
           onChange={setTab}
           items={[
             { id: "overview", label: "Tổng quan" },
+            { id: "lessons", label: "Bài học & tiến độ" },
             { id: "materials", label: `Học liệu (${materials.length})` },
             { id: "exams", label: "Bài thi" },
             { id: "review", label: "Phân tích & ôn tập" },
           ]}
         />
         <ErrorNotice message={action.error} />
+        {tab === "lessons" && state.data && accessToken ? (
+          <CourseContentScreen
+            embedded
+            course={state.data.course}
+            accessToken={accessToken}
+            onBack={onBack}
+          />
+        ) : null}
         {tab === "overview" && state.data ? (
           <AppCard className="p-5">
             <Text className="text-lg font-extrabold text-ink">
