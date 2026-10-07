@@ -231,7 +231,7 @@ export function ExamsScreen({
   );
 }
 
-function ExamCard({
+export function ExamCard({
   exam,
   index,
   teacher,

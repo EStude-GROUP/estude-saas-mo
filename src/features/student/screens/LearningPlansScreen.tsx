@@ -68,7 +68,7 @@ export function LearningPlansScreen({
     ) ?? [];
   return (
     <StudentPage
-      title="Lộ trình học"
+      title="Lộ trình ôn tập"
       subtitle="Các bước ôn tập và mục tiêu do giáo viên giao cho bạn."
       onBack={onBack}
       onRefresh={() => void state.reload()}

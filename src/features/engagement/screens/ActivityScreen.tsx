@@ -27,17 +27,16 @@ import type {
   TeacherAssignedClass,
 } from "@/types/learning";
 
-import { useStudentNotifications } from "../context/StudentNotifications";
+import { useStudentNotifications } from "@/features/engagement/context/StudentNotifications";
+import { studentActivityItems, type ActivityFilter } from "../student-activity-view";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import {
   StudentPage,
   Chips,
-  DataState,
   ErrorNotice,
 } from "@/features/student/components/StudentUI";
 import {
-  studentRouteFromUrl,
   type StudentNavigate,
 } from "@/navigation/student-routes";
 
@@ -87,23 +86,13 @@ function StudentActivity({
   );
   const feed = useStudentNotifications();
   const action = useAsyncAction();
-  const [tab, setTab] = useState("notifications");
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [showFilters, setShowFilters] = useState(false);
   const [subject, setSubject] = useState("all");
   const [date, setDate] = useState("");
-  const notifications =
-    feed.data.filter(
-      (item) =>
-        filter === "all" ||
-        (filter === "unread" ? !item.readAt : Boolean(item.readAt)),
-    ) ?? [];
-  const attendance =
-    state.data?.attendance.filter(
-      (item) =>
-        (subject === "all" || item.subject?.id === subject) &&
-        (!date || item.sessionDate.slice(0, 10) === date) &&
-        (filter === "all" || item.status === filter),
-    ) ?? [];
+  const activities = studentActivityItems(feed.data, state.data?.attendance ?? [], {
+    status: filter, subject, date,
+  });
   const subjects = Array.from(
     new Map(
       state.data?.attendance
@@ -118,67 +107,33 @@ function StudentActivity({
     <StudentPage
       title="Hoạt động"
       subtitle="Thông báo và lịch sử điểm danh của bạn."
-      refreshing={state.isLoading}
+      refreshing={state.isLoading || feed.isLoading}
       onRefresh={() => {
         void state.reload();
         void feed.reload();
       }}
     >
-      <Chips
-        label="Nội dung"
-        value={tab}
-        onChange={(value) => {
-          setTab(value);
-          setFilter("all");
-        }}
-        items={[
-          {
-            id: "notifications",
-            label: `Thông báo (${feed.unreadCount} mới)`,
-          },
-          { id: "attendance", label: "Điểm danh" },
-        ]}
-      />
-      <ErrorNotice message={action.error ?? feed.error} />
-      <DataState state={tab === "notifications" ? feed : state}>
-        {tab === "notifications" && feed.isLoading ? (
-          <ScreenState loading />
-        ) : tab === "notifications" ? (
-          <>
-            <Chips
-              label="Trạng thái"
+      <View className="flex-row items-center justify-between gap-3">
+        <Text className="flex-1 text-sm font-semibold text-muted">
+          {feed.unreadCount} thông báo chưa đọc
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Bộ lọc hoạt động" accessibilityState={{ expanded: showFilters }} onPress={() => setShowFilters((value) => !value)} className="min-h-11 flex-row items-center gap-2 rounded-full bg-white px-4">
+          <Feather name="sliders" size={16} color={colors.brand[700]} />
+          <Text className="text-sm font-bold text-brand-700">Bộ lọc{filter !== "all" || subject !== "all" || date ? " •" : ""}</Text>
+        </Pressable>
+      </View>
+      {showFilters ? (
+        <View className="gap-4">
+            <Chips<ActivityFilter>
+              label="Trạng thái hoạt động"
               value={filter}
               onChange={setFilter}
               items={[
                 { id: "all", label: "Tất cả" },
-                { id: "unread", label: "Chưa đọc" },
-                { id: "read", label: "Đã đọc" },
-              ]}
-            />
-            {notifications.length ? (
-              notifications.map((item) => (
-                <NotificationCard
-                  key={item.id}
-                  item={item}
-                  onRead={() => {
-                    if (!action.busy) void open(item);
-                  }}
-                />
-              ))
-            ) : (
-              <Empty text="Không có thông báo phù hợp." />
-            )}
-          </>
-        ) : (
-          <>
-            <Chips
-              label="Điểm danh"
-              value={filter}
-              onChange={setFilter}
-              items={[
-                { id: "all", label: "Tất cả" },
+                { id: "unread", label: "Thông báo chưa đọc" },
+                { id: "read", label: "Thông báo đã đọc" },
                 ...Object.entries(attendanceLabels).map(([id, label]) => ({
-                  id,
+                  id: id as AttendanceStatus,
                   label,
                 })),
               ]}
@@ -199,16 +154,20 @@ function StudentActivity({
               placeholder="2026-10-03"
               autoCapitalize="none"
             />
-            {attendance.length ? (
-              attendance.map((item) => (
-                <AttendanceCard key={item.id} item={item} />
-              ))
-            ) : (
-              <Empty text="Không có dữ liệu điểm danh phù hợp." />
-            )}
-          </>
-        )}
-      </DataState>
+            <AppButton label="Xóa bộ lọc" variant="secondary" onPress={() => {
+              setFilter("all"); setSubject("all"); setDate("");
+            }} />
+        </View>
+      ) : null}
+      <ErrorNotice message={action.error} />
+      {feed.error ? <ScreenState title="Không thể tải thông báo" message={feed.error} onRetry={() => void feed.reload()} /> : null}
+      {state.error ? <ScreenState title="Không thể tải điểm danh" message={state.error} onRetry={() => void state.reload()} /> : null}
+      {activities.map((entry) => entry.type === "notification" ? (
+        <NotificationCard key={`notification:${entry.item.id}`} item={entry.item} onRead={() => {
+          if (!action.busy) void open(entry.item);
+        }} />
+      ) : <AttendanceCard key={`attendance:${entry.item.id}`} item={entry.item} />)}
+      {state.isLoading || feed.isLoading ? <ScreenState loading /> : !activities.length && !state.error && !feed.error ? <Empty text="Không có hoạt động phù hợp." /> : null}
     </StudentPage>
   );
 }
@@ -911,6 +870,7 @@ function AttendanceCard({ item }: { item: AttendanceRecord }) {
         />
       </View>
       <View className="ml-3 flex-1">
+        <Text className="mb-1 text-xs font-semibold text-muted">Điểm danh</Text>
         <Text className="text-base font-bold text-ink">
           {item.studentName || item.subject?.name || "Điểm danh"}
         </Text>

@@ -8,6 +8,8 @@ import { colors } from "@/theme/colors";
 interface AppHeaderProps {
   eyebrow?: string;
   title: string;
+  subtitle?: string;
+  compactTitle?: boolean;
   userName?: string;
   imageUrl?: string | null;
   onMenu?: () => void;
@@ -16,12 +18,13 @@ interface AppHeaderProps {
   onAvatarPress?: () => void;
 }
 
-export function AppHeader({ eyebrow, title, userName, imageUrl, onMenu, onNotification, unreadCount = 0, onAvatarPress }: AppHeaderProps) {
+export function AppHeader({ eyebrow, title, subtitle, compactTitle = false, userName, imageUrl, onMenu, onNotification, unreadCount = 0, onAvatarPress }: AppHeaderProps) {
   return (
     <View className="flex-row items-center justify-between gap-3">
       <View className="min-w-0 flex-1">
         {eyebrow ? <Text className="text-sm font-semibold text-subtle">{eyebrow}</Text> : null}
-        <Text className="mt-0.5 text-[26px] font-extrabold tracking-tight text-ink" numberOfLines={1}>{title}</Text>
+        <Text className={`mt-0.5 font-extrabold tracking-tight text-ink ${compactTitle ? "text-xl" : "text-[26px]"}`} numberOfLines={compactTitle ? 2 : 1}>{title}</Text>
+        {subtitle ? <Text className="mt-1 text-sm font-semibold text-muted">{subtitle}</Text> : null}
       </View>
       <View className="flex-row items-center gap-3">
         {onNotification ? (

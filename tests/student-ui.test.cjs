@@ -31,6 +31,7 @@ function runtime(overrides = {}) {
       ].map((name) => [name, host(name)]),
     ),
     "@expo/vector-icons": { Feather: host("Feather") },
+    "lucide-react-native": { BrainCircuit: host("BrainCircuit"), ListChecks: host("ListChecks") },
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
     },
@@ -84,6 +85,7 @@ function runtime(overrides = {}) {
           alerts.push({ title, message, buttons }),
       },
     },
+    "@/config/env": { env: { apiUrl: "https://test.invalid" } },
     ...overrides,
   };
   Object.assign(mocks["react-native"], {
@@ -96,6 +98,7 @@ function runtime(overrides = {}) {
     useWindowDimensions: () => ({ width: 390, height: 844 }),
   });
   const context = {
+    process: { env: {} },
     Error,
     console,
     setTimeout,
@@ -116,6 +119,8 @@ function runtime(overrides = {}) {
     const base = name.startsWith("@/")
       ? path.resolve(__dirname, "../src", name.slice(2))
       : path.resolve(parent, name);
+    const alias = "@/" + path.relative(path.resolve(__dirname, "../src"), base).replace(/\\/g, "/");
+    if (mocks[alias]) return mocks[alias];
     const file = [".ts", ".tsx"].map((ext) => base + ext).find(fs.existsSync);
     if (!file) throw new Error(`Missing test module ${name}`);
     if (cache.has(file)) return cache.get(file).exports;
@@ -704,5 +709,289 @@ test("shared notifications wait for account setup and ignore navigation completi
   });
   assert.equal(navigated.length, 0);
   assert.equal(feed.unreadCount, 0);
+  await unmount(tree);
+});
+
+test("activity feed merges both kinds by newest event and applies status, subject and local date filters", () => {
+  const { studentActivityItems } = runtime().load("@/features/engagement/student-activity-view");
+  const notifications = [
+    { id: "same", createdAt: "2026-10-06T18:00:00Z", readAt: null, subjectId: "history" },
+    { id: "read", createdAt: "2026-10-06T10:00:00Z", readAt: "2026-10-06T11:00:00Z", subjectId: "math" },
+  ];
+  const attendance = [
+    { id: "same", sessionDate: "2026-10-07", markedAt: "2026-10-07T02:00:00Z", status: "ABSENT", subject: { id: "history" } },
+    { id: "old", sessionDate: "2026-10-05", markedAt: null, status: "PRESENT", subject: { id: "math" } },
+  ];
+  const items = (extra = {}) => studentActivityItems(notifications, attendance, { status: "all", subject: "all", date: "", ...extra });
+  const ids = (extra) => Array.from(items(extra), (entry) => `${entry.type}:${entry.item.id}`);
+  assert.deepEqual(ids(), ["attendance:same", "notification:same", "notification:read", "attendance:old"]);
+  assert.deepEqual(ids({ status: "unread" }), ["notification:same"]);
+  assert.deepEqual(ids({ status: "read" }), ["notification:read"]);
+  assert.deepEqual(ids({ status: "ABSENT" }), ["attendance:same"]);
+  assert.deepEqual(ids({ subject: "history", date: "2026-10-07" }), ["attendance:same", "notification:same"]);
+  assert.deepEqual(ids({ date: "2026-10-06" }), ["notification:read"]);
+});
+
+test("student activity shows a single feed, opens notifications and resets combined filters", async () => {
+  const opened = [];
+  const navigated = [];
+  let refreshes = 0;
+  const app = runtime({
+    "@/features/learning/api/learning-api": { learningApi: {
+      getMyAttendance: async () => {
+        refreshes++;
+        return [{ id: "same", sessionDate: "2026-10-07", markedAt: "2026-10-07T02:00:00Z", status: "PRESENT", subject: { id: "history", name: "History attendance" } }];
+      },
+    } },
+    "@/features/engagement/context/StudentNotifications": { useStudentNotifications: () => ({
+      data: [{ id: "same", title: "New notification", createdAt: "2026-10-06T18:00:00Z", readAt: null, senderName: "EStude", message: "Study reminder" }],
+      unreadCount: 1, isLoading: false, error: null,
+      reload: async () => { refreshes++; },
+      open: async (item, navigate) => { opened.push(item.id); navigate({ screen: "exam", examId: "exam" }); },
+    }) },
+  });
+  const tree = await mount(app.load("@/features/engagement/screens/ActivityScreen").ActivityScreen, { onNavigate: (route) => navigated.push(route) });
+  const cards = () => tree.root.findAllByType("AppCard");
+  const text = (node) => node.findAllByType("Text").map((entry) => entry.props.children).flat().join(" ");
+  assert.equal(cards().length, 2);
+  assert.ok(text(cards()[0]).includes("History attendance"));
+  assert.equal(tree.root.findAllByType("Chips").length, 0);
+  const pressable = tree.root.findAllByType("Pressable").find((node) => node.props.onPress && text(node).includes("New notification"));
+  await act(async () => pressable.props.onPress());
+  assert.deepEqual(opened, ["same"]);
+  assert.deepEqual(navigated, [{ screen: "exam", examId: "exam" }]);
+  await act(async () => tree.root.findAllByType("Pressable").find((node) => node.props.accessibilityLabel === "Bộ lọc hoạt động").props.onPress());
+  const status = () => tree.root.findAllByType("Chips").find((node) => node.props.label === "Trạng thái hoạt động");
+  await act(async () => status().props.onChange("PRESENT"));
+  assert.equal(cards().length, 1);
+  assert.ok(text(cards()[0]).includes("History attendance"));
+  await act(async () => status().props.onChange("unread"));
+  assert.equal(cards().length, 1);
+  assert.ok(text(cards()[0]).includes("New notification"));
+  await click(tree, "Xóa bộ lọc");
+  assert.equal(cards().length, 2);
+  const beforeRefresh = refreshes;
+  await act(async () => tree.root.findByType("StudentPage").props.onRefresh());
+  assert.equal(refreshes - beforeRefresh, 2);
+  await unmount(tree);
+});
+
+test("attendance failure leaves notifications visible and retry restores the merged feed", async () => {
+  let fail = true;
+  const app = runtime({
+    "@/features/learning/api/learning-api": { learningApi: {
+      getMyAttendance: async () => {
+        if (fail) throw new Error("Attendance offline");
+        return [{ id: "a", sessionDate: "2026-10-07", markedAt: null, status: "PRESENT" }];
+      },
+    } },
+    "@/features/engagement/context/StudentNotifications": { useStudentNotifications: () => ({
+      data: [{ id: "n", title: "Available notification", createdAt: "2026-10-06T18:00:00Z", readAt: null }],
+      unreadCount: 1, isLoading: false, error: null, reload: async () => {}, open: async () => {},
+    }) },
+  });
+  const tree = await mount(app.load("@/features/engagement/screens/ActivityScreen").ActivityScreen, {});
+  assert.equal(tree.root.findAllByType("AppCard").length, 1);
+  const error = tree.root.findByType("ScreenState");
+  assert.equal(error.props.message, "Attendance offline");
+  fail = false;
+  await act(async () => error.props.onRetry());
+  assert.equal(tree.root.findAllByType("AppCard").length, 2);
+  assert.equal(tree.root.findAllByType("ScreenState").length, 0);
+  await unmount(tree);
+});
+
+test("profile opens session management without fetching or displaying the session list", async () => {
+  let fetched = 0;
+  let opened = 0;
+  const app = runtime({
+    "@/features/auth/context/AuthContext": { useAuth: () => ({
+      user: { id: "student", fullName: "Nguyễn An", accountName: "student" },
+      accessToken: "token", portal: "student", logout: async () => {}, updateUser: () => {},
+    }) },
+    "@/features/auth/api/auth-api": { authApi: {
+      sessions: async () => { fetched++; return []; },
+    } },
+  });
+  const tree = await mount(app.load("@/features/profile/screens/ProfileScreen").ProfileScreen, {
+    onOpenMenu() {}, onChangePassword() {}, onEditProfile() {}, onOpenSessions() { opened++; },
+  });
+  assert.equal(fetched, 0);
+  const buttons = tree.root.findAllByType("AppButton").map((node) => node.props.label);
+  assert.ok(!buttons.includes("Kết thúc phiên"));
+  assert.ok(!buttons.includes("Đăng xuất tất cả thiết bị"));
+  await click(tree, "Thiết bị đăng nhập");
+  assert.equal(opened, 1);
+  assert.equal(fetched, 0);
+  await unmount(tree);
+});
+
+test("session page confirms revocation, refreshes other devices and clears the current session only after success", async () => {
+  let records = [
+    { id: "current", current: true, userAgent: "Android", createdAt: "2026-10-07T08:00:00Z", expiresAt: "2026-10-14T08:00:00Z" },
+    { id: "other", current: false, userAgent: "Chrome", createdAt: "2026-10-06T08:00:00Z", expiresAt: "2026-10-13T08:00:00Z" },
+  ];
+  const revoked = [];
+  let fetches = 0;
+  let cleared = 0;
+  let all = 0;
+  let back = 0;
+  let fail = false;
+  const app = runtime({
+    "@/features/auth/context/AuthContext": { useAuth: () => ({
+      accessToken: "token", portal: "student",
+      clearSession: async () => { cleared++; }, logoutAll: async () => { all++; },
+    }) },
+    "@/features/auth/api/auth-api": { authApi: {
+      sessions: async (token) => { assert.equal(token, "token"); fetches++; return records; },
+      revokeSession: async (portal, token, id) => {
+        if (fail) throw new Error("Unable to revoke");
+        revoked.push({ portal, token, id });
+        records = records.filter((record) => record.id !== id);
+      },
+    } },
+  });
+  const tree = await mount(app.load("@/features/profile/screens/LoginSessionsScreen").LoginSessionsScreen, { onBack() { back++; } });
+  assert.equal(tree.root.findAllByType("AppCard").length, 2);
+  const beforeRefresh = fetches;
+  await act(async () => tree.root.findByType("StudentPage").props.onRefresh());
+  assert.equal(fetches, beforeRefresh + 1);
+  const endOther = tree.root.findAllByType("AppButton").filter((node) => node.props.label === "Kết thúc phiên")[1];
+  await act(async () => endOther.props.onPress());
+  assert.equal(revoked.length, 0);
+  assert.ok(app.alerts.at(-1).buttons.some((button) => button.style === "cancel"));
+  await confirm(app.alerts);
+  assert.deepEqual(revoked, [{ portal: "student", token: "token", id: "other" }]);
+  assert.equal(cleared, 0);
+  assert.equal(tree.root.findAllByType("AppCard").length, 1);
+  fail = true;
+  await click(tree, "Kết thúc phiên");
+  await confirm(app.alerts);
+  assert.equal(cleared, 0);
+  assert.equal(tree.root.findByType("ErrorNotice").props.message, "Unable to revoke");
+  fail = false;
+  await click(tree, "Kết thúc phiên");
+  await confirm(app.alerts);
+  assert.equal(cleared, 1);
+  assert.equal(revoked.at(-1).id, "current");
+  await click(tree, "Đăng xuất tất cả thiết bị");
+  assert.equal(all, 0);
+  await confirm(app.alerts);
+  assert.equal(all, 1);
+  await act(async () => tree.root.findByType("StudentPage").props.onBack());
+  assert.equal(back, 1);
+  await unmount(tree);
+});
+
+test("home shows the student's full name and account code, with avatar opening profile", async () => {
+  let profileOpened = 0;
+  const app = runtime({
+    "@/features/auth/context/AuthContext": { useAuth: () => ({
+      user: { id: "s", role: "STUDENT", fullName: "Nguyễn Anh Tùng", accountName: "9238429" }, accessToken: "t",
+    }) },
+    "@/features/learning/components/WeeklyCalendar": { WeeklyCalendar: () => null },
+    "@/features/learning/api/learning-api": { learningApi: {
+      getStudentOverview: async () => ({ examResults: [] }), getExams: async () => [],
+    } },
+    "@/features/engagement/context/StudentNotifications": { useStudentNotifications: () => ({ data: [], isLoading: false, refresh: async () => {} }) },
+  });
+  const tree = await mount(app.load("@/features/home/screens/HomeScreen").HomeScreen, {
+    onOpenMenu() {}, onOpenNotifications() {}, onOpenExams() {}, onOpenCalendar() {},
+    onOpenProfile() { profileOpened++; }, onStudentNavigate() {},
+  });
+  const header = tree.root.findByType("AppHeader");
+  assert.equal(header.props.title, "Nguyễn Anh Tùng");
+  assert.equal(header.props.subtitle, "Mã HS: 9238429");
+  await act(async () => header.props.onAvatarPress());
+  assert.equal(profileOpened, 1);
+  await unmount(tree);
+});
+
+test("class exams exclude other classes and subjects, retain search/status filters and open the selected exam", async () => {
+  const routes = [];
+  const exam = (id, title, status, classId = "class", subjectId = "subject") => ({
+    id, title, studentStatus: status, classId, subjectId, subjectName: "History", className: "12A",
+    totalPoints: 10, settings: { durationMinutes: 45, startsAt: "2026-10-07T02:00:00Z" },
+  });
+  const app = runtime({
+    "@/features/learning/screens/CourseContentScreen": { CourseContentScreen: () => null },
+    "@/features/learning/api/learning-api": { learningApi: {
+      getStudentCourse: async (token, classId, subjectId) => {
+        assert.equal(classId, "class"); assert.equal(subjectId, "subject");
+        return { subject: { name: "History" }, schoolClass: { name: "12A" }, teacher: { fullName: "Teacher" }, enrollment: {}, topics: [], studentCount: 10 };
+      },
+      getExams: async () => [exam("one", "Kiểm tra Lịch sử", "AVAILABLE"), exam("two", "Bài đã nộp", "SUBMITTED"), exam("foreign-class", "Other class", "AVAILABLE", "other"), exam("foreign-subject", "Other subject", "AVAILABLE", "class", "other")],
+    } },
+  });
+  const tree = await mount(app.load("@/features/student/screens/CourseDetailScreen").CourseDetailScreen, { classId: "class", subjectId: "subject", onBack() {}, onChat() {}, onNavigate: (route) => routes.push(route) });
+  await click(tree, "Bài thi của lớp");
+  const text = () => JSON.stringify(tree.toJSON());
+  assert.ok(text().includes("Kiểm tra Lịch sử"));
+  assert.ok(text().includes("Bài đã nộp"));
+  assert.ok(!text().includes("Other class"));
+  assert.ok(!text().includes("Other subject"));
+  const status = tree.root.findAllByType("Chips").find((node) => node.props.label === "Trạng thái bài thi");
+  await act(async () => status.props.onChange("SUBMITTED"));
+  assert.ok(!text().includes("Kiểm tra Lịch sử"));
+  assert.ok(text().includes("Bài đã nộp"));
+  await act(async () => status.props.onChange("all"));
+  await act(async () => tree.root.findByType("AppTextField").props.onChangeText("lich su"));
+  assert.ok(text().includes("Kiểm tra Lịch sử"));
+  assert.ok(!text().includes("Bài đã nộp"));
+  const button = tree.root.findAllByType("Pressable").find((node) => node.props.accessibilityRole === "button" && node.findAllByType("Text").some((label) => label.props.children === "Kiểm tra Lịch sử"));
+  await act(async () => button.props.onPress());
+  assert.deepEqual(routes.map((route) => ({ ...route })), [{ screen: "exam", examId: "one" }]);
+  await unmount(tree);
+});
+
+test("bottom navigation opens coach/plans and profile is a separate page with nested and Android back navigation", async () => {
+  const host = (name) => (props) => React.createElement(name, props, props.children);
+  const mocks = {};
+  const navigatorSource = fs.readFileSync(path.resolve(__dirname, "../src/navigation/AppNavigator.tsx"), "utf8");
+  for (const match of navigatorSource.matchAll(/import \{ (\w+) \} from "(@\/[^"\n]+\/screens\/[^"\n]+)";/g)) {
+    mocks[match[2]] = { [match[1]]: host(match[1]) };
+  }
+  mocks["@/features/student/components/StudentAccess"] = { StudentAccess: host("StudentAccess") };
+  mocks["@/features/engagement/components/StudyReviewReminder"] = { StudyReviewReminder: () => null };
+  mocks["@/navigation/StudentWorkspace"] = { StudentWorkspace: host("StudentWorkspace") };
+  const app = runtime(mocks);
+  let hardwareBack;
+  const native = app.load("react-native");
+  native.BackHandler.addEventListener = (event, handler) => { hardwareBack = handler; return { remove() {} }; };
+  native.LayoutAnimation = { configureNext() {}, Types: { easeInEaseOut: "ease" }, Properties: { opacity: "opacity" } };
+  const tree = await mount(app.load("@/navigation/AppNavigator").AppNavigator, {});
+  const tabs = () => tree.root.findAllByType("Pressable").filter((node) => node.props.accessibilityRole === "tab");
+  assert.deepEqual(tabs().map((node) => node.props.accessibilityLabel), ["Trang chủ", "Lớp học", "Study Coach", "Lộ trình", "Hoạt động"]);
+  const select = async (label) => act(async () => tabs().find((node) => node.props.accessibilityLabel === label).props.onPress());
+  await act(async () => tree.root.findByType("HomeScreen").props.onOpenCalendar());
+  assert.equal(tree.root.findAllByType("CalendarScreen").length, 1);
+  assert.equal(tabs().length, 5);
+  await select("Trang chủ");
+  await select("Study Coach");
+  assert.equal(tree.root.findAllByType("StudyCoachHomeScreen").length, 1);
+  await select("Lộ trình");
+  const plans = tree.root.findByType("LearningPlansScreen");
+  assert.equal(plans.props.onBack, undefined);
+  await act(async () => plans.props.onNavigate({ screen: "plan", planId: "plan" }));
+  assert.equal(tree.root.findByType("StudentWorkspace").props.route.screen, "plan");
+  await select("Lớp học");
+  await act(async () => tree.root.findByType("CoursesScreen").props.onOpenCourse("class", "subject"));
+  await act(async () => tree.root.findByType("StudentWorkspace").props.onNavigate({ screen: "exam", examId: "exam" }));
+  assert.equal(tree.root.findByType("StudentWorkspace").props.route.screen, "exam");
+  await act(async () => tree.root.findByType("StudentWorkspace").props.onBack());
+  assert.equal(tree.root.findByType("StudentWorkspace").props.route.screen, "course");
+  await select("Trang chủ");
+  await act(async () => tree.root.findByType("HomeScreen").props.onOpenProfile());
+  assert.equal(tabs().length, 0);
+  assert.equal(tree.root.findByType("StudentAccess").props.screen, "profile");
+  await act(async () => tree.root.findByType("ProfileScreen").props.onOpenSessions());
+  await act(async () => tree.root.findByType("LoginSessionsScreen").props.onBack());
+  assert.equal(tree.root.findAllByType("ProfileScreen").length, 1);
+  await act(async () => tree.root.findByType("ProfileScreen").props.onChangePassword());
+  await act(async () => assert.equal(hardwareBack(), true));
+  assert.equal(tree.root.findAllByType("ProfileScreen").length, 1);
+  await act(async () => assert.equal(hardwareBack(), true));
+  assert.equal(tree.root.findAllByType("HomeScreen").length, 1);
+  assert.equal(tabs().length, 5);
   await unmount(tree);
 });

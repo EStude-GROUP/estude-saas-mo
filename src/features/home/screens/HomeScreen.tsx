@@ -1,11 +1,11 @@
 import type { StudentNavigate } from "@/navigation/student-routes";
 import { AppButton } from "@/components/ui/AppButton";
-import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "@/components/ui/Typography";
 import { Feather } from "@expo/vector-icons";
 
 import { AppHeader } from "@/components/layout/AppHeader";
+import { WeeklyCalendar } from "@/features/learning/components/WeeklyCalendar";
 import { Screen } from "@/components/layout/Screen";
 import { AppCard } from "@/components/ui/AppCard";
 import { DashedDivider } from "@/components/ui/DashedDivider";
@@ -87,8 +87,6 @@ function StudentHome({
   );
   const notifications = useStudentNotifications();
   const notificationAction = useAsyncAction();
-  const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
-  const week = weekDays(new Date());
   const unreadCount =
     notifications.data?.filter((item) => !item.readAt).length ?? 0;
   const upcomingExams = (exams.data ?? [])
@@ -107,18 +105,36 @@ function StudentHome({
   const recentNotifications = (notifications.data ?? []).slice(0, 3);
 
   return (
-    <Screen scrollable className="pb-32 pt-4">
+    <Screen scrollable className="pb-32 pt-4" scrollViewProps={{ nestedScrollEnabled: true }}>
       <View className="w-full max-w-3xl self-center">
         <AppHeader
           onMenu={onOpenMenu}
           eyebrow={greeting()}
-          title={firstName(user?.fullName)}
+          title={user?.fullName ?? "Học sinh"}
+          subtitle={`Mã HS: ${user?.accountName ?? ""}`}
+          compactTitle
           userName={user?.fullName}
           imageUrl={user?.avatarUrl}
           onNotification={onOpenNotifications}
           unreadCount={unreadCount}
           onAvatarPress={onOpenProfile}
         />
+
+        <View className="mt-6">
+          <WeeklyCalendar
+            accessToken={accessToken}
+            onOpenCalendar={onOpenCalendar}
+            onOpenEvent={(event) => {
+              if (onNavigate) {
+                onNavigate(
+                  event.type === "EXAM"
+                    ? { screen: "exam", examId: event.sourceId }
+                    : { screen: "assignment", assignmentId: event.sourceId },
+                );
+              } else onOpenCalendar();
+            }}
+          />
+        </View>
 
         {onNavigate ? (
           <View className="mt-6 gap-3">
@@ -131,7 +147,7 @@ function StudentHome({
                   { screen: "courses", label: "Môn học" },
                   { screen: "assignments", label: "Bài tập" },
                   { screen: "study-coach", label: "AI Study Coach" },
-                  { screen: "plans", label: "Lộ trình học" },
+                  { screen: "plans", label: "Lộ trình ôn tập" },
                   { screen: "grades", label: "Sổ điểm" },
                   { screen: "review", label: "Ôn tập bài thi" },
                 ] as const
@@ -193,60 +209,6 @@ function StudentHome({
             />
           </View>
         ) : null}
-        <View className="mt-6">
-          <SectionLabel title="Lịch tuần này" caption={formatWeekRange(week)} />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            className="-mx-5 mt-3"
-            contentContainerClassName="gap-2 px-5"
-          >
-            {week.map((date) => {
-              const key = dateKey(date);
-              const selected = key === selectedDate;
-              const today = key === dateKey(new Date());
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${weekdayLong(date)}, ${date.toLocaleDateString("vi-VN")}${today ? ", hôm nay" : ""}`}
-                  accessibilityState={{ selected }}
-                  onPress={() => setSelectedDate(key)}
-                  className={`h-[72px] w-14 items-center justify-center rounded-2xl border ${selected ? "border-brand-600 bg-brand-600" : today ? "border-brand-300 bg-brand-50" : "border-line bg-white"}`}
-                >
-                  <Text
-                    className={`text-xs font-semibold ${selected ? "text-blue-100" : today ? "text-brand-700" : "text-subtle"}`}
-                  >
-                    {weekdayShort(date)}
-                  </Text>
-                  <Text
-                    className={`mt-1 text-lg font-extrabold ${selected ? "text-white" : today ? "text-brand-700" : "text-ink"}`}
-                  >
-                    {date.getDate().toString().padStart(2, "0")}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        <View className="mt-7">
-          <SectionLabel
-            title="Lịch học tập"
-            caption={formatSelectedDate(selectedDate)}
-          />
-          <AppCard className="mt-3 p-4">
-            <Text className="text-sm leading-6 text-muted">
-              Xem hạn bài tập và lịch kiểm tra từ hệ thống.
-            </Text>
-            <AppButton
-              className="mt-3"
-              label="Mở lịch học tập"
-              onPress={onOpenCalendar}
-            />
-          </AppCard>
-        </View>
-
         <View className="mt-7">
           <SectionLabel
             title="Cần chú ý"
@@ -638,52 +600,6 @@ function accentClass(index: number) {
   return ["bg-brand-400", "bg-emerald-400", "bg-orange-400", "bg-yellow-400"][
     index % 4
   ];
-}
-
-function weekDays(reference: Date) {
-  const start = new Date(
-    reference.getFullYear(),
-    reference.getMonth(),
-    reference.getDate(),
-    12,
-  );
-  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(start);
-    date.setDate(start.getDate() + index);
-    return date;
-  });
-}
-
-function dateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = (date.getMonth() + 1).toString().padStart(2, "0");
-  const day = date.getDate().toString().padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function weekdayShort(date: Date) {
-  return date.getDay() === 0 ? "CN" : `T${date.getDay() + 1}`;
-}
-
-function weekdayLong(date: Date) {
-  return date.toLocaleDateString("vi-VN", { weekday: "long" });
-}
-
-function formatWeekRange(days: Date[]) {
-  const first = days[0];
-  const last = days.at(-1);
-  if (!first || !last) return "Tuần hiện tại";
-  return `${first.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })} – ${last.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
-}
-
-function formatSelectedDate(key: string) {
-  const date = new Date(`${key}T12:00:00`);
-  return date.toLocaleDateString("vi-VN", {
-    weekday: "long",
-    day: "2-digit",
-    month: "2-digit",
-  });
 }
 
 function formatRelativeTime(value: string) {

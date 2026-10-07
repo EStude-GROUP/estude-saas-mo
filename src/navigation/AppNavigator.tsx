@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import { BrainCircuit, ListChecks } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SplashScreen } from "@/features/auth/screens/SplashScreen";
@@ -23,6 +24,8 @@ import { ExamsScreen } from "@/features/learning/screens/ExamsScreen";
 import { EditProfileScreen } from "@/features/profile/screens/EditProfileScreen";
 import { ChangePasswordScreen } from "@/features/profile/screens/ChangePasswordScreen";
 import { ProfileScreen } from "@/features/profile/screens/ProfileScreen";
+import { LoginSessionsScreen } from "@/features/profile/screens/LoginSessionsScreen";
+import { LearningPlansScreen } from "@/features/student/screens/LearningPlansScreen";
 import { ActivityScreen } from "@/features/engagement/screens/ActivityScreen";
 import { StudyReviewReminder } from "@/features/engagement/components/StudyReviewReminder";
 import { FlashcardsScreen } from "@/features/study-coach/screens/FlashcardsScreen";
@@ -71,17 +74,24 @@ const studentOnlyTabs = new Set<TabName>([
   "mastery",
   "insights",
 ]);
+type NavigationIconName = keyof typeof Feather.glyphMap | "brain-circuit" | "list-checks";
+
+function NavigationIcon({ name, size, color }: { name: NavigationIconName; size: number; color: string }) {
+  if (name === "brain-circuit") return <BrainCircuit size={size} color={color} strokeWidth={2} />;
+  if (name === "list-checks") return <ListChecks size={size} color={color} strokeWidth={2} />;
+  return <Feather name={name} size={size} color={color} />;
+}
+
 const tabs: Array<{
   id: TabName;
   label: string;
-  icon: keyof typeof Feather.glyphMap;
+  icon: NavigationIconName;
 }> = [
   { id: "home", label: "Trang chủ", icon: "home" },
   { id: "courses", label: "Lớp học", icon: "book-open" },
-  { id: "exams", label: "Bài thi", icon: "edit-3" },
-  { id: "calendar", label: "Lịch", icon: "calendar" },
-  { id: "activity", label: "Thông báo", icon: "bell" },
-  { id: "profile", label: "Cá nhân", icon: "user" },
+  { id: "study-coach", label: "Study Coach", icon: "brain-circuit" },
+  { id: "plans", label: "Lộ trình", icon: "list-checks" },
+  { id: "activity", label: "Hoạt động", icon: "bell" },
 ];
 
 export function AppNavigator() {
@@ -89,7 +99,7 @@ export function AppNavigator() {
   const [activeTab, setActiveTab] = useState<TabName>("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [examMode, setExamMode] = useState(false);
-  const [profilePanel, setProfilePanel] = useState<"password" | "edit" | null>(
+  const [profilePanel, setProfilePanel] = useState<"profile" | "password" | "edit" | "sessions" | null>(
     null,
   );
   const [studentRoutes, setStudentRoutes] = useState<StudentRoute[]>([]);
@@ -97,15 +107,20 @@ export function AppNavigator() {
   const route = studentRoutes[studentRoutes.length - 1];
   const goBack = () => setStudentRoutes((current) => current.slice(0, -1));
   const navigateStudent: StudentNavigate = (next) => {
+    if (next.screen === "profile") {
+      setProfilePanel("profile");
+      return;
+    }
+    setProfilePanel(null);
     if (
       [
         "home",
-        "profile",
         "activity",
         "courses",
         "exams",
         "calendar",
         "study-coach",
+        "plans",
         "assignments",
       ].includes(next.screen) &&
       !(next.screen === "assignments" && next.lessonId)
@@ -115,6 +130,10 @@ export function AppNavigator() {
     } else setStudentRoutes((current) => [...current, next]);
   };
   const changeTab = (tab: TabName) => {
+    if (tab === "profile") {
+      setProfilePanel("profile");
+      return;
+    }
     setProfilePanel(null);
     setStudentRoutes([]);
     setStudyMaterialId(null);
@@ -138,7 +157,7 @@ export function AppNavigator() {
       () => {
         if (examMode) return false;
         if (profilePanel) {
-          setProfilePanel(null);
+          setProfilePanel(profilePanel === "profile" ? null : "profile");
           return true;
         }
         if (menuOpen) {
@@ -186,11 +205,21 @@ export function AppNavigator() {
         }
         onNavigate={navigateStudent}
       />
-      <StudentAccess screen={route?.screen ?? displayedTab}>
-        {profilePanel === "edit" ? (
-          <EditProfileScreen onBack={() => setProfilePanel(null)} />
+      <StudentAccess screen={profilePanel ? "profile" : route?.screen ?? displayedTab}>
+        {profilePanel === "profile" ? (
+          <ProfileScreen
+            onBack={() => setProfilePanel(null)}
+            onOpenMenu={openMenu}
+            onChangePassword={() => setProfilePanel("password")}
+            onEditProfile={() => setProfilePanel("edit")}
+            onOpenSessions={() => setProfilePanel("sessions")}
+          />
+        ) : profilePanel === "edit" ? (
+          <EditProfileScreen onBack={() => setProfilePanel("profile")} />
         ) : profilePanel === "password" ? (
-          <ChangePasswordScreen onBack={() => setProfilePanel(null)} />
+          <ChangePasswordScreen onBack={() => setProfilePanel("profile")} />
+        ) : profilePanel === "sessions" ? (
+          <LoginSessionsScreen onBack={() => setProfilePanel("profile")} />
         ) : route && user.role === "STUDENT" ? (
           <StudentWorkspace
             key={JSON.stringify(route)}
@@ -209,9 +238,9 @@ export function AppNavigator() {
               <HomeScreen
                 onOpenMenu={openMenu}
                 onOpenNotifications={() => setActiveTab("activity")}
-                onOpenExams={() => setActiveTab("exams")}
+                onOpenExams={() => changeTab("courses")}
                 onOpenCalendar={() => changeTab("calendar")}
-                onOpenProfile={() => changeTab("profile")}
+                onOpenProfile={() => setProfilePanel("profile")}
                 onStudentNavigate={navigateStudent}
               />
             ) : null}
@@ -275,6 +304,9 @@ export function AppNavigator() {
                 }
               />
             ) : null}
+            {displayedTab === "plans" ? (
+              <LearningPlansScreen onNavigate={navigateStudent} />
+            ) : null}
             {displayedTab === "study-material" && studyMaterialId ? (
               <StudyCoachMaterialDetailScreen
                 materialId={studyMaterialId}
@@ -337,13 +369,6 @@ export function AppNavigator() {
                 onMastery={() => setActiveTab("mastery")}
               />
             ) : null}
-            {displayedTab === "profile" ? (
-              <ProfileScreen
-                onOpenMenu={openMenu}
-                onChangePassword={() => setProfilePanel("password")}
-                onEditProfile={() => setProfilePanel("edit")}
-              />
-            ) : null}
           </>
         )}
       </StudentAccess>
@@ -385,9 +410,9 @@ function BottomTabBar({
       pointerEvents="box-none"
       style={{ paddingBottom: Math.max(insets.bottom, 12) }}
     >
-      <View className="flex-row justify-around rounded-[28px] bg-white px-2 py-2 shadow-lg">
+      <View className="flex-row justify-between gap-1 rounded-[28px] bg-white px-2 py-2 shadow-lg">
         {tabs
-          .filter((tab) => tab.id !== "calendar" || role === "STUDENT")
+          .filter((tab) => !studentOnlyTabs.has(tab.id) || role === "STUDENT")
           .map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -411,15 +436,16 @@ function BottomTabBar({
                   });
                   onChange(tab.id);
                 }}
-                className={`h-12 flex-row items-center justify-center rounded-full ${active ? "bg-brand-600 px-3" : "w-11"}`}
+                style={active ? { flex: 1, minWidth: 0, maxWidth: 144 } : { width: 36 }}
+                className={`h-12 flex-row items-center justify-center rounded-full ${active ? "bg-brand-600 px-2" : ""}`}
               >
-                <Feather
+                <NavigationIcon
                   name={tab.icon}
                   size={20}
                   color={active ? colors.white : colors.subtle}
                 />
                 {active ? (
-                  <Text className="ml-1.5 text-xs font-bold text-white">
+                  <Text numberOfLines={1} className="ml-1.5 shrink text-xs font-bold text-white">
                     {tab.label}
                   </Text>
                 ) : null}
@@ -433,18 +459,18 @@ function BottomTabBar({
 
 const menuByRole: Record<
   UserRole,
-  Array<{ icon: keyof typeof Feather.glyphMap; label: string; target: TabName }>
+  Array<{ icon: NavigationIconName; label: string; target: TabName }>
 > = {
   STUDENT: [
     { icon: "file-text", label: "Bài tập của tôi", target: "assignments" },
     { icon: "calendar", label: "Lịch học tập", target: "calendar" },
-    { icon: "cpu", label: "AI Study Coach", target: "study-coach" },
+    { icon: "brain-circuit", label: "AI Study Coach", target: "study-coach" },
     { icon: "help-circle", label: "Quiz AI Study Coach", target: "study-quiz" },
     { icon: "layers", label: "Ôn tập bằng Flashcards", target: "flashcards" },
     { icon: "message-circle", label: "Trao đổi lớp học", target: "chat" },
     { icon: "bell", label: "Điểm danh và thông báo", target: "activity" },
     { icon: "bar-chart-2", label: "Sổ điểm học sinh", target: "grades" },
-    { icon: "list", label: "Lộ trình giáo viên giao", target: "plans" },
+    { icon: "list-checks", label: "Lộ trình giáo viên giao", target: "plans" },
     { icon: "target", label: "Ôn tập bài kiểm tra", target: "review" },
     { icon: "download", label: "Học liệu đã lưu", target: "courses" },
     { icon: "shield", label: "Bảo mật tài khoản", target: "profile" },
@@ -530,7 +556,7 @@ function MoreMenu({
                 <View
                   className={`size-10 items-center justify-center rounded-2xl ${["bg-brand-50", "bg-orange-50", "bg-emerald-50", "bg-yellow-50"][index % 4]}`}
                 >
-                  <Feather name={item.icon} size={18} color={colors.muted} />
+                  <NavigationIcon name={item.icon} size={18} color={colors.muted} />
                 </View>
                 <Text className="flex-1 text-sm font-bold text-ink">
                   {item.label}

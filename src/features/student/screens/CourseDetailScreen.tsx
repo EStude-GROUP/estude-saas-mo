@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppCard } from "@/components/ui/AppCard";
 import { AppButton } from "@/components/ui/AppButton";
+import { AppTextField } from "@/components/ui/AppTextField";
 import { AppText as Text } from "@/components/ui/Typography";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { learningApi } from "@/features/learning/api/learning-api";
 import { CourseContentScreen } from "@/features/learning/screens/CourseContentScreen";
+import { ExamCard } from "@/features/learning/screens/ExamsScreen";
+import { normalizeSearchKeyword } from "@/lib/search-keyword";
 import { studentApi } from "@/features/student/api/student-api";
 import {
   StudentPage,
@@ -37,6 +40,8 @@ export function CourseDetailScreen({
 }) {
   const { accessToken } = useAuth();
   const [tab, setTab] = useState("overview");
+  const [examQuery, setExamQuery] = useState("");
+  const [examFilter, setExamFilter] = useState("all");
   const action = useAsyncAction();
   const state = useAsyncData(async () => {
     if (!accessToken) throw new Error("Vui lòng đăng nhập lại.");
@@ -56,6 +61,10 @@ export function CourseDetailScreen({
         .filter((item) => item.status === "READY")
         .map((material) => ({ topic, material })),
     ) ?? [];
+  const exams = (state.data?.exams ?? []).filter((exam) =>
+    normalizeSearchKeyword(exam.title).includes(normalizeSearchKeyword(examQuery)) &&
+    (examFilter === "all" || exam.studentStatus === examFilter),
+  );
   useEffect(() => {
     if (materialId) setTab("materials");
   }, [materialId]);
@@ -97,7 +106,7 @@ export function CourseDetailScreen({
             { id: "overview", label: "Tổng quan" },
             { id: "lessons", label: "Bài học & tiến độ" },
             { id: "materials", label: `Học liệu (${materials.length})` },
-            { id: "exams", label: "Bài thi" },
+            { id: "exams", label: `Bài thi (${state.data?.exams.length ?? 0})` },
             { id: "review", label: "Phân tích & ôn tập" },
           ]}
         />
@@ -139,6 +148,11 @@ export function CourseDetailScreen({
             <LabelValue
               label="Học liệu / bài thi"
               value={`${materials.length} / ${state.data.exams.length}`}
+            />
+            <AppButton
+              className="mt-4"
+              label="Bài thi của lớp"
+              onPress={() => setTab("exams")}
             />
             <AppButton
               className="mt-4"
@@ -202,7 +216,22 @@ export function CourseDetailScreen({
             </Text>
           )
         ) : null}
-        {tab === "exams" || tab === "review"
+        {tab === "exams" ? (
+          <>
+            <AppTextField label="Tìm bài thi" value={examQuery} onChangeText={setExamQuery} icon="search" />
+            <Chips label="Trạng thái bài thi" value={examFilter} onChange={setExamFilter} items={[
+              { id: "all", label: "Tất cả" },
+              { id: "AVAILABLE", label: "Có thể làm" },
+              { id: "IN_PROGRESS", label: "Đang làm" },
+              { id: "SUBMITTED", label: "Đã nộp" },
+              { id: "UPCOMING", label: "Sắp mở" },
+              { id: "ENDED", label: "Kết thúc" },
+            ]} />
+            {exams.map((exam, index) => <ExamCard key={exam.id} exam={exam} index={index} teacher={false} onPress={() => onNavigate({ screen: "exam", examId: exam.id })} />)}
+            {!exams.length ? <Text className="text-sm text-muted">Chưa có bài thi phù hợp trong lớp này.</Text> : null}
+          </>
+        ) : null}
+        {tab === "review"
           ? state.data?.exams
               .filter(
                 (exam) =>
@@ -239,7 +268,7 @@ export function CourseDetailScreen({
                 </Pressable>
               ))
           : null}
-        {(tab === "exams" || tab === "review") &&
+        {tab === "review" &&
         !state.data?.exams.some(
           (exam) =>
             tab !== "review" || exam.currentAttempt?.status === "SUBMITTED",

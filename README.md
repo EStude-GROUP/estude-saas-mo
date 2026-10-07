@@ -9,6 +9,7 @@ Khuyến nghị Node.js 24.3 trở lên trong nhánh 24 LTS. Các phiên bản N
 ```bash
 npm install
 npm start
+npm start -- --android
 ```
 
 Quét QR bằng Expo Go, hoặc chạy `npm run android` / `npm run ios` với môi trường native đã được thiết lập. Xem giao diện bằng trình duyệt qua `npm run web`.
