@@ -26,10 +26,10 @@ export function CalendarScrollArea({ children, width }: { children: ReactNode; w
         scrollTo(offset.current, false);
         setDraggingHorizontally(true);
       },
-      // Move toward later columns when dragging right, like a scrollbar thumb.
-      onPanResponderMove: (_, gesture) => scrollTo(dragStart.current + gesture.dx, false),
+      // Content follows the finger; the viewport offset moves in the opposite direction.
+      onPanResponderMove: (_, gesture) => scrollTo(dragStart.current - gesture.dx, false),
       onPanResponderRelease: (_, gesture) => {
-        scrollTo(dragStart.current + gesture.dx + gesture.vx * 140, true);
+        scrollTo(dragStart.current - gesture.dx - gesture.vx * 140, true);
         setDraggingHorizontally(false);
       },
       onPanResponderTerminate: () => setDraggingHorizontally(false),

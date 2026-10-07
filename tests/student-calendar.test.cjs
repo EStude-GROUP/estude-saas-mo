@@ -145,7 +145,7 @@ test("weekly calendar loads seven days, keeps simultaneous events, navigates wee
   await act(async () => tree.unmount());
 });
 
-test("Android calendar rightward drags advance, leftward drags return, with bounded momentum and native taps/vertical gestures", async () => {
+test("Android calendar content follows leftward and rightward drags, with bounded momentum and native taps/vertical gestures", async () => {
   const panConfigs = [];
   const scrollCalls = [];
   const Component = runtime(undefined, { platform: "android", panConfigs, scrollCalls })("@/features/learning/components/CalendarScrollArea").CalendarScrollArea;
@@ -159,24 +159,24 @@ test("Android calendar rightward drags advance, leftward drags return, with boun
   assert.equal(pan.onMoveShouldSetPanResponderCapture(null, { dx: -30, dy: 2 }), true);
   await act(async () => pan.onPanResponderGrant());
   assert.equal(tree.root.findAllByType("ScrollView")[1].props.scrollEnabled, false);
-  pan.onPanResponderMove(null, { dx: 160 });
+  pan.onPanResponderMove(null, { dx: -160 });
   assert.equal(scrollCalls.at(-1).x, 160);
-  pan.onPanResponderMove(null, { dx: 1000 });
+  pan.onPanResponderMove(null, { dx: -1000 });
   assert.equal(scrollCalls.at(-1).x, 400);
-  await act(async () => pan.onPanResponderRelease(null, { dx: 160, vx: 0 }));
+  await act(async () => pan.onPanResponderRelease(null, { dx: -160, vx: 0 }));
   assert.equal(tree.root.findAllByType("ScrollView")[1].props.scrollEnabled, true);
   await act(async () => pan.onPanResponderGrant());
-  pan.onPanResponderMove(null, { dx: -100 });
+  pan.onPanResponderMove(null, { dx: 100 });
   assert.equal(scrollCalls.at(-1).x, 60);
-  pan.onPanResponderMove(null, { dx: -1000 });
+  pan.onPanResponderMove(null, { dx: 1000 });
   assert.equal(scrollCalls.at(-1).x, 0);
   await act(async () => pan.onPanResponderTerminate());
   assert.equal(tree.root.findAllByType("ScrollView")[1].props.scrollEnabled, true);
   await act(async () => pan.onPanResponderGrant());
-  await act(async () => pan.onPanResponderRelease(null, { dx: 80, vx: 0.5 }));
+  await act(async () => pan.onPanResponderRelease(null, { dx: -80, vx: -0.5 }));
   assert.equal(scrollCalls.at(-1).x, 150);
   await act(async () => pan.onPanResponderGrant());
-  await act(async () => pan.onPanResponderRelease(null, { dx: -50, vx: -0.5 }));
+  await act(async () => pan.onPanResponderRelease(null, { dx: 50, vx: 0.5 }));
   assert.equal(scrollCalls.at(-1).x, 30);
   await act(async () => tree.unmount());
 });
