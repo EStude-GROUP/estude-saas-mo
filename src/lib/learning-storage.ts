@@ -34,7 +34,7 @@ export function saveLearningState(key: string, value: unknown) {
     const file = new File(directory, `${name(key)}.json`);
     if (value == null) {
       if (file.exists) file.delete();
-    } else file.write(JSON.stringify(value));
+    } else file.writeSync(JSON.stringify(value));
   } catch {
     /* The server retains accepted progress when local persistence is unavailable. */
   }

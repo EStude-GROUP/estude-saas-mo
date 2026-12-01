@@ -1,8 +1,8 @@
 import { normalizeSearchKeyword } from "@/lib/search-keyword";
 import { getVietnameseSubjectName } from "@/lib/subject-localization";
 import { useState } from "react";
-import { AppTextField } from "@/components/ui/AppTextField";
 import {
+  BrandHero,
   StudentPage,
   Chips,
   DataState as StudentDataState,
@@ -10,7 +10,10 @@ import {
 import { Pressable, View } from "react-native";
 import { CourseContentScreen } from "./CourseContentScreen";
 import { Icon, type IconName } from "@/components/ui/Icon";
-import { AppText as Text } from "@/components/ui/Typography";
+import {
+  AppText as Text,
+  AppTextInput as TextInput,
+} from "@/components/ui/Typography";
 
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Screen } from "@/components/layout/Screen";
@@ -47,6 +50,13 @@ export function CoursesScreen({
   return <AdminClasses accessToken={accessToken} />;
 }
 
+const SORTS = [
+  { id: "subject", label: "Tên môn" },
+  { id: "code", label: "Mã môn" },
+  { id: "class", label: "Lớp" },
+] as const;
+type SortId = (typeof SORTS)[number]["id"];
+
 function StudentCourses({
   accessToken,
   onOpenCourse,
@@ -63,7 +73,7 @@ function StudentCourses({
   const [selected, setSelected] = useState<StudentCourse | null>(null);
   const [query, setQuery] = useState("");
   const [classId, setClassId] = useState("all");
-  const [sort, setSort] = useState("subject");
+  const [sort, setSort] = useState<SortId>("subject");
   const classes = Array.from(
     new Map(
       state.data?.map((item) => [item.classId, item.schoolClass]),
@@ -105,51 +115,128 @@ function StudentCourses({
   return (
     <StudentPage
       title="Môn học"
-      subtitle="Bài giảng, học liệu, bài thi và nội dung ôn tập theo môn."
+      hideHeader
       refreshing={state.isLoading}
       onRefresh={() => void state.reload()}
     >
-      <AppTextField
-        label="Tìm môn học"
-        value={query}
-        onChangeText={setQuery}
-        icon="search"
+      <BrandHero
+        icon="book-open"
+        title="Môn học"
+        subtitle="Bài giảng, bài thi và ôn tập theo môn"
+        stats={
+          state.data?.length
+            ? [
+                { value: state.data.length, label: "môn học" },
+                { value: classes.length, label: "lớp" },
+              ]
+            : []
+        }
       />
-      <Chips
-        label="Lớp học"
-        value={classId}
-        onChange={setClassId}
-        items={[
-          { id: "all", label: "Tất cả lớp" },
-          ...classes.map((item) => ({ id: item.id, label: item.name })),
-        ]}
-      />
-      <Chips
-        label="Sắp xếp"
-        value={sort}
-        onChange={setSort}
-        items={[
-          { id: "subject", label: "Tên môn" },
-          { id: "code", label: "Mã môn" },
-          { id: "class", label: "Mã lớp" },
-        ]}
-      />
-      <StudentDataState state={state}>
-        {items.map((course, index) => (
+      <View className="mt-2 h-14 flex-row items-center rounded-2xl border border-line bg-white px-4">
+        <Icon name="search" size={22} color={colors.muted} />
+        <TextInput
+          accessibilityLabel="Tìm môn học"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Tìm môn, mã môn hoặc giáo viên"
+          placeholderTextColor={colors.subtle}
+          returnKeyType="search"
+          variant="lead"
+          className="min-w-0 flex-1 px-3 text-ink"
+        />
+        {query ? (
           <Pressable
-            key={course.id}
             accessibilityRole="button"
-            onPress={() =>
-              onOpenCourse
-                ? onOpenCourse(course.classId, course.subjectId)
-                : setSelected(course)
-            }
+            accessibilityLabel="Xoá tìm kiếm"
+            hitSlop={10}
+            onPress={() => setQuery("")}
           >
-            <StudentCourseCard course={course} index={index} />
+            <Icon name="x" size={22} color={colors.muted} />
           </Pressable>
-        ))}
+        ) : null}
+      </View>
+      {classes.length > 1 ? (
+        <Chips
+          label="Lớp học"
+          value={classId}
+          onChange={setClassId}
+          items={[
+            { id: "all", label: "Tất cả lớp" },
+            ...classes.map((item) => ({ id: item.id, label: item.name })),
+          ]}
+        />
+      ) : null}
+      {state.data?.length ? (
+        <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <Text variant="heading" className="text-ink">
+            {query.trim() || classId !== "all"
+              ? `Tìm thấy ${items.length} môn`
+              : "Tất cả môn học"}
+          </Text>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Sắp xếp"
+            className="flex-row rounded-full bg-slate-100 p-1"
+          >
+            {SORTS.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="radio"
+                accessibilityLabel={`Sắp xếp theo ${item.label.toLowerCase()}`}
+                accessibilityState={{ checked: sort === item.id }}
+                onPress={() => setSort(item.id)}
+                hitSlop={4}
+                className={`min-h-10 justify-center rounded-full px-3.5 ${sort === item.id ? "bg-white" : ""}`}
+              >
+                <Text
+                  variant="label"
+                  className={`font-bold ${sort === item.id ? "text-brand-700" : "text-muted"}`}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <StudentDataState state={state}>
+        <View className="gap-3">
+          {items.map((course, index) => (
+            <Pressable
+              key={course.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Mở môn ${getVietnameseSubjectName(course.subject)}, lớp ${course.schoolClass.name}`}
+              onPress={() =>
+                onOpenCourse
+                  ? onOpenCourse(course.classId, course.subjectId)
+                  : setSelected(course)
+              }
+              className="active:opacity-80"
+            >
+              <StudentCourseCard course={course} index={index} />
+            </Pressable>
+          ))}
+        </View>
         {!items.length ? (
-          <Text variant="label" className="font-normal text-muted">Chưa có môn học phù hợp.</Text>
+          <View className="items-center gap-2 rounded-3xl bg-white px-6 py-10">
+            <Icon name="search" size={28} color={colors.subtle} />
+            <Text variant="body" className="text-center font-semibold text-muted">
+              {query
+                ? `Không tìm thấy môn nào khớp “${query.trim()}”.`
+                : "Chưa có môn học nào."}
+            </Text>
+            {query ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setQuery("")}
+                className="min-h-11 justify-center px-4"
+              >
+                <Text variant="label" className="font-bold text-brand-600">
+                  Xoá tìm kiếm
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
       </StudentDataState>
     </StudentPage>
@@ -274,32 +361,79 @@ function StudentCourseCard({
   course: StudentCourse;
   index: number;
 }) {
+  const name = getVietnameseSubjectName(course.subject);
+  const tone = tones[index % tones.length];
   return (
-    <AppCard className="overflow-hidden p-4">
-      <View className={`absolute bottom-0 left-0 top-0 w-1 ${accent(index)}`} />
-      <View className="flex-row items-start justify-between gap-3">
-        <View className="min-w-0 flex-1">
-          <Text variant="caption" className="font-bold uppercase tracking-wider text-subtle">
-            {course.subject.code}
-          </Text>
-          <Text variant="heading" className="mt-1.5 font-extrabold text-ink">
-            {getVietnameseSubjectName(course.subject)}
-          </Text>
-          <Text variant="label" className="font-normal mt-1.5 text-muted">
-            {course.schoolClass.name} · {course.teacher.fullName}
-          </Text>
-        </View>
-        <Icon name="chevron-right" size={20} color={colors.subtle} />
-      </View>
-      <DashedDivider />
-      <View className="mt-2 flex-row items-center gap-2">
-        <View className="size-2 rounded-full bg-emerald-400" />
-        <Text variant="label" className="font-semibold text-muted">
-          Đang mở học liệu
+    <AppCard className="flex-row items-center gap-4 p-5">
+      <View
+        className={`size-16 items-center justify-center rounded-2xl ${tone.tile}`}
+      >
+        <Text variant="title" className={tone.text}>
+          {initials(name)}
         </Text>
       </View>
+      <View className="min-w-0 flex-1 gap-2">
+        <Text
+          variant="heading"
+          numberOfLines={2}
+          className="text-xl font-extrabold text-ink"
+        >
+          {name}
+        </Text>
+        <View className="flex-row flex-wrap items-center gap-1.5">
+          <Badge label={course.subject.code} />
+          <Badge label={course.schoolClass.name} />
+          {course.isActive === false ? (
+            <Badge label="Tạm ngưng" warning />
+          ) : null}
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          <Icon name="user" size={18} color={colors.muted} />
+          <Text
+            variant="body"
+            numberOfLines={1}
+            className="min-w-0 flex-1 text-muted"
+          >
+            {course.teacher.fullName}
+          </Text>
+        </View>
+      </View>
+      <Icon name="chevron-right" size={24} color={colors.subtle} />
     </AppCard>
   );
+}
+
+
+function Badge({ label, warning }: { label: string; warning?: boolean }) {
+  return (
+    <View
+      className={`rounded-lg px-2.5 py-1 ${warning ? "bg-amber-50" : "bg-slate-100"}`}
+    >
+      <Text
+        variant="label"
+        className={`font-bold ${warning ? "text-amber-700" : "text-slate-600"}`}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+const tones = [
+  { tile: "bg-brand-500", text: "text-white" },
+  { tile: "bg-orange-500", text: "text-white" },
+  { tile: "bg-emerald-500", text: "text-white" },
+  { tile: "bg-violet-500", text: "text-white" },
+];
+
+// "Lịch sử" -> "LS", "Toán" -> "TO": a readable tile when there is no icon.
+function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters =
+    words.length > 1
+      ? words.slice(0, 2).map((word) => word[0])
+      : Array.from(words[0] ?? "?").slice(0, 2);
+  return letters.join("").toLocaleUpperCase("vi");
 }
 
 function TeacherClassCard({

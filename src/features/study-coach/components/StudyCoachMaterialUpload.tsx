@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import * as DocumentPicker from "expo-document-picker";
 
@@ -89,13 +89,13 @@ export function StudyCoachMaterialUpload({ accessToken, onUploaded }: Props) {
 
   return (
     <AppCard className="mt-3 p-5">
-      <View className="flex-row items-center gap-3">
-        <View className="size-11 items-center justify-center rounded-2xl bg-brand-50">
-          <Icon name="upload-cloud" size={21} color={colors.brand[700]} />
+      <View className="flex-row items-center gap-4">
+        <View className="size-12 items-center justify-center rounded-2xl bg-brand-500">
+          <Icon name="upload-cloud" size={24} color="#ffffff" />
         </View>
-        <View className="flex-1">
-          <Text variant="label" className="font-extrabold text-ink">Tải PDF để tạo bộ học</Text>
-          <Text variant="label" className="font-normal mt-1 text-muted">AI sẽ tạo Knowledge Map, Flashcards và Quiz.</Text>
+        <View className="min-w-0 flex-1">
+          <Text variant="heading" className="text-ink">Tải PDF để tạo bộ học</Text>
+          <Text variant="label" className="font-normal mt-0.5 text-muted">AI tạo Knowledge Map, Flashcards và Quiz.</Text>
         </View>
       </View>
 
@@ -103,21 +103,28 @@ export function StudyCoachMaterialUpload({ accessToken, onUploaded }: Props) {
       {loadingSubjects ? (
         <Text variant="label" className="font-normal mt-2 text-muted">Đang tải môn học...</Text>
       ) : subjects.length ? (
-        <View className="mt-2 flex-row flex-wrap gap-2">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="-mx-5 mt-2"
+          contentContainerClassName="gap-2 px-5"
+        >
           {subjects.map((subject) => (
             <Pressable
               key={subject.id}
               accessibilityRole="radio"
+              accessibilityLabel={subject.vietnameseName || subject.name}
               accessibilityState={{ checked: subjectId === subject.id }}
               onPress={() => setSubjectId(subject.id)}
-              className={`min-h-11 justify-center rounded-full px-4 ${subjectId === subject.id ? "bg-brand-600" : "bg-slate-100"}`}
+              className={`min-h-11 max-w-60 flex-row items-center gap-1.5 rounded-full border px-4 ${subjectId === subject.id ? "border-brand-600 bg-brand-600" : "border-line bg-white"}`}
             >
-              <Text variant="label" className={`font-bold ${subjectId === subject.id ? "text-white" : "text-ink"}`}>
+              {subjectId === subject.id ? <Icon name="check" size={16} color="#ffffff" /> : null}
+              <Text numberOfLines={1} variant="label" className={`font-bold ${subjectId === subject.id ? "text-white" : "text-ink"}`}>
                 {subject.vietnameseName || subject.name}
               </Text>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
       ) : (
         <Text variant="label" className="font-normal mt-2 text-orange-700">Chưa có môn học hoạt động để gắn tài liệu.</Text>
       )}

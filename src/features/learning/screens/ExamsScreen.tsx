@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppTextField } from "@/components/ui/AppTextField";
 import { Chips } from "@/features/student/components/StudentUI";
+import { BackButton as BackPill } from "@/components/ui/BackButton";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Screen } from "@/components/layout/Screen";
 import { AppButton } from "@/components/ui/AppButton";
@@ -60,6 +61,7 @@ export function ExamsScreen({
   onDeepLinkHandled,
   initialAttemptId,
   onBack,
+  onClose,
 }: {
   onExamModeChange?: (active: boolean) => void;
   onAnalysis?: (id: string) => void;
@@ -67,6 +69,8 @@ export function ExamsScreen({
   onDeepLinkHandled?: () => void;
   initialAttemptId?: string;
   onBack?: () => void;
+  /** Leaves the exam list itself (the list has no other way back). */
+  onClose?: () => void;
 }) {
   const { user, accessToken } = useAuth();
   const state = useAsyncData(
@@ -155,6 +159,7 @@ export function ExamsScreen({
 
   return (
     <Screen scrollable className="pb-32 pt-4">
+      {onClose ? <BackPill onPress={onClose} className="mb-4" /> : null}
       <AppHeader
         eyebrow={teacher ? "Soạn, xuất bản và theo dõi" : "Bài thi và kết quả"}
         title={teacher ? "Bài kiểm tra" : "Bài thi của bạn"}

@@ -77,6 +77,18 @@ const studentOnlyTabs = new Set<TabName>([
   "mastery",
   "insights",
 ]);
+/** Tab to highlight while a nested screen is open. */
+const PARENT_TAB: Partial<Record<TabName, TabName>> = {
+  "study-material": "study-coach",
+  "knowledge-map": "study-coach",
+  flashcards: "study-coach",
+  "study-quiz": "study-coach",
+  mastery: "study-coach",
+  insights: "study-coach",
+  exams: "courses",
+  assignments: "courses",
+  calendar: "home",
+};
 type NavigationIconName = IconName;
 
 function NavigationIcon({
@@ -102,6 +114,8 @@ const tabs: Array<{
   { id: "plans", label: "Lộ trình", icon: "list-checks" },
   { id: "activity", label: "Hoạt động", icon: "bell" },
 ];
+/** Bottom-tab roots: the only screens that show the tab bar. */
+const ROOT_TABS = new Set<TabName>(tabs.map((tab) => tab.id));
 
 export function AppNavigator() {
   const {
@@ -113,6 +127,12 @@ export function AppNavigator() {
     changeSchool,
   } = useAuth();
   const [activeTab, setActiveTab] = useState<TabName>("home");
+  // The last bottom-tab root, where "Quay lại" returns from menu screens.
+  const [returnTab, setReturnTab] = useState<TabName>("home");
+  useEffect(() => {
+    if (ROOT_TABS.has(activeTab)) setReturnTab(activeTab);
+  }, [activeTab]);
+  const closeToRoot = () => changeTab(returnTab);
   const [menuOpen, setMenuOpen] = useState(false);
   const [examMode, setExamMode] = useState(false);
   const [profilePanel, setProfilePanel] = useState<
@@ -184,6 +204,22 @@ export function AppNavigator() {
           goBack();
           return true;
         }
+        if (activeTab === "knowledge-map") {
+          setActiveTab("study-material");
+          return true;
+        }
+        if (PARENT_TAB[activeTab] === "study-coach" && activeTab !== "study-material") {
+          setActiveTab(studyMaterialId ? "study-material" : "study-coach");
+          return true;
+        }
+        if (activeTab === "study-material") {
+          setActiveTab("study-coach");
+          return true;
+        }
+        if (!ROOT_TABS.has(activeTab)) {
+          changeTab(returnTab);
+          return true;
+        }
         if (activeTab !== "home") {
           changeTab("home");
           return true;
@@ -192,7 +228,15 @@ export function AppNavigator() {
       },
     );
     return () => subscription.remove();
-  }, [examMode, profilePanel, menuOpen, studentRoutes.length, activeTab]);
+  }, [
+    examMode,
+    profilePanel,
+    menuOpen,
+    studentRoutes.length,
+    activeTab,
+    studyMaterialId,
+    returnTab,
+  ]);
 
   if (isRestoring) return <SplashScreen />;
   if (restoreError)
@@ -287,6 +331,7 @@ export function AppNavigator() {
             ) : null}
             {displayedTab === "exams" ? (
               <ExamsScreen
+                onClose={closeToRoot}
                 onExamModeChange={setExamMode}
                 onAnalysis={(attemptId) =>
                   navigateStudent({ screen: "analysis", attemptId })
@@ -294,10 +339,14 @@ export function AppNavigator() {
               />
             ) : null}
             {displayedTab === "assignments" ? (
-              <AssignmentsScreen onNavigate={navigateStudent} />
+              <AssignmentsScreen
+                onBack={closeToRoot}
+                onNavigate={navigateStudent}
+              />
             ) : null}
             {displayedTab === "calendar" ? (
               <CalendarScreen
+                onBack={closeToRoot}
                 onOpenAssignment={(assignmentId) =>
                   navigateStudent({ screen: "assignment", assignmentId })
                 }
@@ -307,7 +356,7 @@ export function AppNavigator() {
               />
             ) : null}
             {displayedTab === "chat" ? (
-              <ChatScreen initialClassId={chatClassId} />
+              <ChatScreen initialClassId={chatClassId} onBack={closeToRoot} />
             ) : null}
             {displayedTab === "activity" ? (
               <ActivityScreen onNavigate={navigateStudent} />
@@ -405,9 +454,12 @@ export function AppNavigator() {
           </>
         )}
       </StudentAccess>
-      {!examMode && !profilePanel ? (
+      {!examMode &&
+      !profilePanel &&
+      !(route && user.role === "STUDENT") &&
+      ROOT_TABS.has(displayedTab) ? (
         <BottomTabBar
-          activeTab={displayedTab}
+          activeTab={PARENT_TAB[displayedTab] ?? displayedTab}
           role={user.role}
           onChange={changeTab}
         />
@@ -479,10 +531,10 @@ function BottomTabBar({
       style={{
         paddingBottom: Math.max(insets.bottom, 8),
         shadowColor: "#0f172a",
-        shadowOffset: { width: 0, height: -6 },
-        shadowOpacity: 0.08,
-        shadowRadius: 18,
-        elevation: 18,
+        shadowOffset: { width: 0, height: -4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 14,
+        elevation: 6,
       }}
     >
       <View

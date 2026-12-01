@@ -48,7 +48,7 @@ export function writeExamDraft(
   const text = JSON.stringify(answers);
   if (Platform.OS === "web")
     globalThis.localStorage?.setItem(key(userId, attemptId), text);
-  else draftFile(userId, attemptId).write(text);
+  else draftFile(userId, attemptId).writeSync(text);
 }
 export function clearExamDraft(userId: string, attemptId: string) {
   if (Platform.OS === "web")

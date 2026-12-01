@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View, useWindowDimensions } from "react-native";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { AppText as Text } from "@/components/ui/Typography";
 
@@ -13,8 +13,13 @@ interface ScreenStateProps {
 }
 
 export function ScreenState({ loading, title, message, icon = "inbox", onRetry }: ScreenStateProps) {
+  const { height } = useWindowDimensions();
   return (
-    <View className="items-center px-4 py-10">
+    <View
+      className="items-center justify-center px-4 py-10"
+      // A loading state fills the space below the header so the spinner sits mid-screen.
+      style={loading ? { minHeight: height * 0.5 } : undefined}
+    >
       <View className="size-14 items-center justify-center rounded-3xl bg-white shadow-sm">
         {loading ? <ActivityIndicator color={colors.brand[600]} /> : <Icon name={icon} size={23} color={colors.subtle} />}
       </View>

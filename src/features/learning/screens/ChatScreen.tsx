@@ -15,6 +15,7 @@ import {
   AppText as Text,
   AppTextInput as TextInput,
 } from "@/components/ui/Typography";
+import { BackButton } from "@/components/ui/BackButton";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { Screen } from "@/components/layout/Screen";
 import { Avatar } from "@/components/ui/Avatar";
@@ -58,7 +59,13 @@ interface Ack {
   code?: string;
 }
 
-export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
+export function ChatScreen({
+  initialClassId,
+  onBack,
+}: {
+  initialClassId?: string;
+  onBack?: () => void;
+}) {
   const { user, accessToken } = useAuth();
   const [selectedClassId, setSelectedClassId] = useState<string | null>(
     initialClassId ?? null,
@@ -310,6 +317,7 @@ export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
     >
       <Screen className="pt-4">
         <View className="px-5">
+          {onBack ? <BackButton onPress={onBack} className="mb-4" /> : null}
           <AppHeader
             eyebrow={connected ? "Đang trực tuyến" : "Trao đổi theo lớp"}
             title="Thảo luận"

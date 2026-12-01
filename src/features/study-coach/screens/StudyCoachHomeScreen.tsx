@@ -1,7 +1,8 @@
 import { Alert } from "@/lib/alert";
 import { toast } from "@/lib/toast";
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Pressable, View } from "react-native";
+import { AppState, Pressable, RefreshControl, View } from "react-native";
+import { AppTextInput as TextInput } from "@/components/ui/Typography";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Screen } from "@/components/layout/Screen";
 import { AppCard } from "@/components/ui/AppCard";
@@ -11,8 +12,7 @@ import { AppText as Text } from "@/components/ui/Typography";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { studyCoachApi } from "@/features/study-coach/api/study-coach-api";
 import { StudyCoachMaterialUpload } from "@/features/study-coach/components/StudyCoachMaterialUpload";
-import { AppTextField } from "@/components/ui/AppTextField";
-import { Chips } from "@/features/student/components/StudentUI";
+import { BrandHero, Chips } from "@/features/student/components/StudentUI";
 import type { StudentNavigate } from "@/navigation/student-routes";
 import {
   actionLabels,
@@ -78,6 +78,7 @@ export function StudyCoachHomeScreen({
     ]);
     return { capabilities, materials, mastery, insights, queue };
   }, [accessToken]);
+  const [pulling, setPulling] = useState(false);
   const { data, error, isLoading, reload, refresh } = useAsyncData(loader, [
     loader,
   ]);
@@ -166,45 +167,85 @@ export function StudyCoachHomeScreen({
     [cancelMaterial],
   );
 
+  const readyCount =
+    data?.materials.items.filter((material) => material.readyForStudy).length ??
+    0;
+  const pageNow = Math.min(page, totalPages);
+
   return (
-    <Screen scrollable className="pb-32 pt-4" testID="study-coach-home">
-      {onExamReview ? (
-        <AppButton
-          label="Ôn tập bài kiểm tra"
-          variant="secondary"
-          className="mb-5"
-          onPress={onExamReview}
-        />
+    <Screen
+      scrollable
+      className="pb-32 pt-4"
+      testID="study-coach-home"
+      scrollViewProps={{
+        refreshControl: (
+          <RefreshControl
+            refreshing={pulling}
+            onRefresh={() => {
+              setPulling(true);
+              void refresh().finally(() => setPulling(false));
+            }}
+            tintColor={colors.brand[600]}
+            colors={[colors.brand[600]]}
+          />
+        ),
+      }}
+    >
+      <BrandHero
+        icon="brain-circuit"
+        title="Study Coach"
+        subtitle="Học tiếp từ đúng nơi bạn cần"
+        stats={
+          data
+            ? [
+                { value: data.materials.items.length, label: "tài liệu" },
+                { value: readyCount, label: "sẵn sàng" },
+                ...(data.queue.actualSize
+                  ? [{ value: data.queue.actualSize, label: "thẻ ôn" }]
+                  : []),
+              ]
+            : []
+        }
+      />
+      {action ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Bắt đầu ${actionLabels[action.actionType]}`}
+          onPress={nextAction}
+          className="mt-5 min-h-14 flex-row items-center justify-center rounded-2xl bg-brand-600 px-5 shadow-sm"
+        >
+          <Text variant="lead" className="font-extrabold text-white">
+            {actionLabels[action.actionType]}
+          </Text>
+          <Icon
+            name="arrow-right"
+            size={20}
+            color="#ffffff"
+            style={{ marginLeft: 8 }}
+          />
+        </Pressable>
       ) : null}
-      <View className="rounded-[28px] bg-brand-700 p-6">
-        <Text variant="caption" className="font-bold uppercase tracking-widest text-blue-100">
-          AI Study Coach
-        </Text>
-        <Text variant="display" className="mt-2 font-extrabold text-white">
-          Học tiếp từ đúng nơi bạn cần
-        </Text>
-        <Text variant="body" className="mt-3 text-blue-50">
-          Ôn kiến thức, làm bài luyện và theo dõi tiến bộ từ tài liệu của bạn.
-        </Text>
-        {action ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Bắt đầu ${actionLabels[action.actionType]}`}
-            onPress={nextAction}
-            className="mt-5 min-h-12 flex-row items-center justify-center rounded-2xl bg-white px-5"
-          >
-            <Text variant="label" className="font-extrabold text-brand-700">
-              {actionLabels[action.actionType]}
+      {onExamReview ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Ôn tập bài kiểm tra"
+          onPress={onExamReview}
+          className="mt-5 flex-row items-center gap-4 rounded-3xl border border-line bg-white p-4 shadow-sm"
+        >
+          <View className="size-12 items-center justify-center rounded-2xl bg-orange-500">
+            <Icon name="clipboard" size={24} color="#ffffff" />
+          </View>
+          <View className="min-w-0 flex-1">
+            <Text variant="heading" className="text-ink">
+              Ôn tập bài kiểm tra
             </Text>
-            <Icon
-              name="arrow-right"
-              size={18}
-              color={colors.brand[700]}
-              style={{ marginLeft: 8 }}
-            />
-          </Pressable>
-        ) : null}
-      </View>
+            <Text variant="label" className="mt-0.5 font-normal text-muted">
+              Xem lại bài đã làm và câu trả lời sai
+            </Text>
+          </View>
+          <Icon name="chevron-right" size={24} color={colors.subtle} />
+        </Pressable>
+      ) : null}
       {isLoading ? (
         <ScreenState loading />
       ) : error ? (
@@ -215,12 +256,55 @@ export function StudyCoachHomeScreen({
           onRetry={() => void reload()}
         />
       ) : data ? (
-        <View className="mt-6 gap-6">
+        <View className="mt-6 gap-7">
+          <View>
+            <SectionTitle title="Tiếp tục học" />
+            <View className="mt-3 flex-row flex-wrap gap-3">
+              {data.capabilities.flashcards.enabled ? (
+                <Shortcut
+                  label="Flashcards"
+                  hint={
+                    data.queue.actualSize
+                      ? `${data.queue.actualSize} thẻ cần ôn`
+                      : "Ôn nhanh khái niệm"
+                  }
+                  icon="layers"
+                  tone="bg-brand-500"
+                  onPress={onFlashcards}
+                />
+              ) : null}
+              {data.capabilities.quiz.enabled ? (
+                <Shortcut
+                  label="Quiz"
+                  hint="Luyện câu hỏi"
+                  icon="help-circle"
+                  tone="bg-violet-500"
+                  onPress={onQuiz}
+                />
+              ) : null}
+              {data.capabilities.mastery.enabled ? (
+                <Shortcut
+                  label="Năng lực"
+                  hint="Mức độ thành thạo"
+                  icon="target"
+                  tone="bg-emerald-500"
+                  onPress={onMastery}
+                />
+              ) : null}
+              {data.capabilities.insights.enabled ? (
+                <Shortcut
+                  label="Phân tích"
+                  hint="Gợi ý từ AI"
+                  icon="zap"
+                  tone="bg-orange-500"
+                  onPress={onInsights}
+                />
+              ) : null}
+            </View>
+          </View>
           {data.capabilities.materials.enabled ? (
             <View>
-              <Text variant="heading" className="font-extrabold text-ink">
-                Tài liệu của bạn
-              </Text>
+              <SectionTitle title="Tài liệu của bạn" />
               {data.capabilities.processing.enabled && accessToken ? (
                 <StudyCoachMaterialUpload
                   accessToken={accessToken}
@@ -235,15 +319,35 @@ export function StudyCoachHomeScreen({
                 </AppCard>
               )}
               <View className="mt-4 gap-3">
-                <AppTextField
-                  label="Tìm tài liệu"
-                  value={query}
-                  onChangeText={(value) => {
-                    setQuery(value);
-                    setPage(1);
-                  }}
-                  icon="search"
-                />
+                <View className="h-14 flex-row items-center rounded-2xl border border-line bg-white px-4">
+                  <Icon name="search" size={22} color={colors.muted} />
+                  <TextInput
+                    accessibilityLabel="Tìm tài liệu"
+                    value={query}
+                    onChangeText={(value) => {
+                      setQuery(value);
+                      setPage(1);
+                    }}
+                    placeholder="Tìm tài liệu"
+                    placeholderTextColor={colors.subtle}
+                    returnKeyType="search"
+                    variant="lead"
+                    className="min-w-0 flex-1 px-3 text-ink"
+                  />
+                  {query ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Xoá tìm kiếm"
+                      hitSlop={10}
+                      onPress={() => {
+                        setQuery("");
+                        setPage(1);
+                      }}
+                    >
+                      <Icon name="x" size={22} color={colors.muted} />
+                    </Pressable>
+                  ) : null}
+                </View>
                 <Chips
                   label="Trạng thái tài liệu"
                   value={filter}
@@ -259,28 +363,10 @@ export function StudyCoachHomeScreen({
                     { id: "CANCELLED", label: "Đã hủy" },
                   ]}
                 />
-                <Text variant="caption" className="text-muted">
-                  {materials.length} tài liệu · trang{" "}
-                  {Math.min(page, totalPages)}/{totalPages}
+                <Text variant="label" className="font-normal text-muted">
+                  {materials.length} tài liệu
+                  {totalPages > 1 ? ` · trang ${pageNow}/${totalPages}` : ""}
                 </Text>
-                <View className="flex-row gap-3">
-                  <AppButton
-                    label="Trang trước"
-                    fullWidth={false}
-                    className="flex-1"
-                    variant="secondary"
-                    disabled={page <= 1}
-                    onPress={() => setPage(page - 1)}
-                  />
-                  <AppButton
-                    label="Trang sau"
-                    fullWidth={false}
-                    className="flex-1"
-                    variant="secondary"
-                    disabled={page >= totalPages}
-                    onPress={() => setPage(page + 1)}
-                  />
-                </View>
               </View>
               {visible.length ? (
                 <View className="mt-3 gap-3">
@@ -290,33 +376,50 @@ export function StudyCoachHomeScreen({
                         accessibilityRole="button"
                         accessibilityLabel={`Mở tài liệu ${material.title}`}
                         onPress={() => onMaterial(material.id)}
+                        className="flex-row items-center gap-4"
                       >
-                        <View className="flex-row items-start justify-between gap-3">
-                          <View className="flex-1">
-                            <Text
-                              variant="body" className="font-extrabold text-ink"
-                              numberOfLines={2}
-                            >
-                              {material.title}
-                            </Text>
-                            <Text variant="caption" className="mt-2 font-bold text-muted">
-                              {materialLifecycleLabels[material.lifecycle]} ·{" "}
-                              {Math.max(1, Math.round(material.size / 1024))} KB
-                            </Text>
-                            <Text
-                              variant="caption" className={`mt-1 font-bold ${material.readyForStudy ? "text-emerald-700" : "text-orange-700"}`}
-                            >
-                              {material.readyForStudy
-                                ? "Sẵn sàng học"
-                                : "Chưa sẵn sàng học"}
-                            </Text>
-                          </View>
+                        <View
+                          className={`size-12 items-center justify-center rounded-2xl ${material.readyForStudy ? "bg-emerald-50" : "bg-orange-50"}`}
+                        >
                           <Icon
-                            name="chevron-right"
-                            size={20}
-                            color={colors.subtle}
+                            name="file-text"
+                            size={24}
+                            color={
+                              material.readyForStudy ? "#047857" : "#c2410c"
+                            }
                           />
                         </View>
+                        <View className="min-w-0 flex-1">
+                          <Text
+                            variant="body"
+                            className="font-extrabold text-ink"
+                            numberOfLines={2}
+                          >
+                            {material.title}
+                          </Text>
+                          <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
+                            <View
+                              className={`rounded-lg px-2.5 py-1 ${material.readyForStudy ? "bg-emerald-50" : "bg-orange-50"}`}
+                            >
+                              <Text
+                                variant="caption"
+                                className={`font-bold ${material.readyForStudy ? "text-emerald-700" : "text-orange-700"}`}
+                              >
+                                {material.readyForStudy
+                                  ? "Sẵn sàng học"
+                                  : materialLifecycleLabels[material.lifecycle]}
+                              </Text>
+                            </View>
+                            <Text variant="caption" className="text-muted">
+                              {Math.max(1, Math.round(material.size / 1024))} KB
+                            </Text>
+                          </View>
+                        </View>
+                        <Icon
+                          name="chevron-right"
+                          size={24}
+                          color={colors.subtle}
+                        />
                       </Pressable>
                       {material.lifecycle === "PROCESSING" ? (
                         <AppButton
@@ -335,22 +438,43 @@ export function StudyCoachHomeScreen({
                   ))}
                 </View>
               ) : (
-                <AppCard className="mt-3 p-5">
-                  <Text variant="label" className="font-extrabold text-ink">
-                    Không có tài liệu phù hợp.
+                <AppCard className="mt-3 items-center p-6">
+                  <View className="size-14 items-center justify-center rounded-2xl bg-brand-50">
+                    <Icon name="file-text" size={26} color={colors.brand[600]} />
+                  </View>
+                  <Text variant="heading" className="mt-3 text-center text-ink">
+                    Không có tài liệu phù hợp
                   </Text>
-                  <Text variant="label" className="font-normal mt-2 text-muted">
+                  <Text variant="label" className="mt-1 text-center font-normal text-muted">
                     Chọn môn học và tải PDF ở phía trên để bắt đầu.
                   </Text>
                 </AppCard>
               )}
+              {totalPages > 1 ? (
+                <View className="mt-3 flex-row gap-3">
+                  <AppButton
+                    label="Trang trước"
+                    fullWidth={false}
+                    className="flex-1"
+                    variant="secondary"
+                    disabled={page <= 1}
+                    onPress={() => setPage(page - 1)}
+                  />
+                  <AppButton
+                    label="Trang sau"
+                    fullWidth={false}
+                    className="flex-1"
+                    variant="secondary"
+                    disabled={page >= totalPages}
+                    onPress={() => setPage(page + 1)}
+                  />
+                </View>
+              ) : null}
             </View>
           ) : null}
           {data.capabilities.mastery.enabled ? (
             <View>
-              <Text variant="heading" className="font-extrabold text-ink">
-                Năng lực theo khái niệm
-              </Text>
+              <SectionTitle title="Năng lực theo khái niệm" />
               {data.mastery.items.length ? (
                 <View
                   className="mt-3 flex-row flex-wrap gap-2"
@@ -368,7 +492,7 @@ export function StudyCoachHomeScreen({
                           ).length
                         }
                       </Text>
-                      <Text variant="caption" className="mt-1 font-bold text-muted">
+                      <Text variant="label" className="mt-1 font-bold text-muted">
                         {masteryLabels[state]}
                       </Text>
                     </View>
@@ -389,42 +513,32 @@ export function StudyCoachHomeScreen({
               />
             </View>
           ) : null}
-          <View>
-            <Text variant="heading" className="font-extrabold text-ink">
-              Tiếp tục học
-            </Text>
-            <View className="mt-3 flex-row flex-wrap gap-3">
-              {data.capabilities.flashcards.enabled ? (
-                <Shortcut
-                  label={`Flashcards${data.queue.actualSize ? ` · ${data.queue.actualSize}` : ""}`}
-                  icon="layers"
-                  onPress={onFlashcards}
-                />
-              ) : null}
-              {data.capabilities.quiz.enabled ? (
-                <Shortcut label="Quiz" icon="help-circle" onPress={onQuiz} />
-              ) : null}
-              {data.capabilities.mastery.enabled ? (
-                <Shortcut label="Năng lực" icon="target" onPress={onMastery} />
-              ) : null}
-              {data.capabilities.insights.enabled ? (
-                <Shortcut label="Phân tích" icon="zap" onPress={onInsights} />
-              ) : null}
-            </View>
-          </View>
         </View>
       ) : null}
     </Screen>
   );
 }
 
+function SectionTitle({ title }: { title: string }) {
+  return (
+    <Text variant="heading" className="text-xl font-extrabold text-ink">
+      {title}
+    </Text>
+  );
+}
+
+
 function Shortcut({
   label,
+  hint,
   icon,
+  tone,
   onPress,
 }: {
   label: string;
+  hint: string;
   icon: IconName;
+  tone: string;
   onPress: () => void;
 }) {
   return (
@@ -432,10 +546,17 @@ function Shortcut({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      className="min-h-24 min-w-[46%] flex-1 rounded-3xl bg-white p-4"
+      className="min-w-[46%] flex-1 rounded-3xl border border-line bg-white p-4 shadow-sm"
     >
-      <Icon name={icon} size={21} color={colors.brand[600]} />
-      <Text variant="label" className="mt-3 font-extrabold text-ink">{label}</Text>
+      <View className={`size-12 items-center justify-center rounded-2xl ${tone}`}>
+        <Icon name={icon} size={24} color="#ffffff" />
+      </View>
+      <Text variant="heading" className="mt-3 text-ink">
+        {label}
+      </Text>
+      <Text variant="label" className="mt-0.5 font-normal text-muted" numberOfLines={1}>
+        {hint}
+      </Text>
     </Pressable>
   );
 }

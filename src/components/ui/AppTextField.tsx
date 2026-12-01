@@ -1,5 +1,5 @@
 import { forwardRef, useState } from "react";
-import { Pressable, TextInput as NativeTextInput, View, type TextInputProps } from "react-native";
+import { Pressable, View, type TextInputInstance, type TextInputProps } from "react-native";
 import { Icon, type IconName } from "@/components/ui/Icon";
 
 import { colors } from "@/theme/colors";
@@ -13,7 +13,7 @@ interface AppTextFieldProps extends TextInputProps {
   size?: "md" | "lg";
 }
 
-export const AppTextField = forwardRef<NativeTextInput, AppTextFieldProps>(function AppTextField(
+export const AppTextField = forwardRef<TextInputInstance, AppTextFieldProps>(function AppTextField(
   { label, error, icon, secureTextEntry, size = "md", className = "", ...props },
   ref,
 ) {
@@ -24,7 +24,7 @@ export const AppTextField = forwardRef<NativeTextInput, AppTextFieldProps>(funct
     <View className="gap-2">
       <Text variant="label" className="text-ink">{label}</Text>
       <View
-        className={`h-14 flex-row items-center rounded-2xl border bg-white px-4 shadow-sm ${error ? "border-red-300" : "border-line"}`}
+        className={`h-14 flex-row items-center rounded-2xl border bg-white px-4 ${error ? "border-red-300" : "border-line"}`}
       >
         {icon ? <Icon name={icon} size={20} color={colors.muted} /> : null}
         <TextInput

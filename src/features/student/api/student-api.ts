@@ -1,5 +1,9 @@
 import { ApiError, apiRequest } from "@/lib/api-client";
-import type { GradeReport } from "@/types/gradebook";
+import type {
+  GradeReport,
+  InternalResultQuery,
+  InternalResultReport,
+} from "@/types/gradebook";
 import type {
   LearningPlan,
   LearningTask,
@@ -17,6 +21,16 @@ const id = encodeURIComponent;
 export const studentApi = {
   grades: (accessToken: string) =>
     apiRequest<GradeReport>("/gradebooks/students/me", { accessToken }),
+  internalResults: (accessToken: string, query: InternalResultQuery = {}) => {
+    const params = Object.entries(query)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
+      .join("&");
+    return apiRequest<InternalResultReport>(
+      `/gradebooks/students/me/internal-results${params ? `?${params}` : ""}`,
+      { accessToken },
+    );
+  },
   materialUrl: (accessToken: string, materialId: string, download = false) =>
     apiRequest<{ url: string; expiresIn: number }>(
       `/student/materials/${id(materialId)}/${download ? "download" : "preview"}-url`,

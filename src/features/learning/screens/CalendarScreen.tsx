@@ -9,6 +9,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen } from "@/components/layout/Screen";
 import { Icon } from "@/components/ui/Icon";
+import { BackButton } from "@/components/ui/BackButton";
 import { AppText as Text } from "@/components/ui/Typography";
 import { useSchoolTheme } from "@/components/brand/SchoolTheme";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -74,7 +75,9 @@ function timeLeft(event: CalendarEvent, now: number) {
 export function CalendarScreen({
   onOpenExam,
   onOpenAssignment,
+  onBack,
 }: {
+  onBack?: () => void;
   onOpenExam: (id: string) => void;
   onOpenAssignment: (id: string) => void;
 }) {
@@ -221,6 +224,9 @@ export function CalendarScreen({
           className="absolute -bottom-12 -left-10 size-32 rounded-full bg-brand-600"
         />
         <View className="w-full max-w-3xl self-center">
+          {onBack ? (
+            <BackButton onPress={onBack} inverse className="mb-3" />
+          ) : null}
           <Text variant="title" className="text-white">
             Lịch học tập
           </Text>
@@ -297,7 +303,7 @@ export function CalendarScreen({
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
                   onPress={() => setFilter(item.id)}
-                  className={`flex-1 items-center rounded-full py-2 ${active ? "bg-white shadow-sm" : ""}`}
+                  className={`flex-1 items-center rounded-full py-2 ${active ? "bg-white" : ""}`}
                 >
                   <Text
                     variant="caption"

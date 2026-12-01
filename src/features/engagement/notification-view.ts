@@ -24,3 +24,21 @@ export function nextReviewReminder(
     ) ?? null
   );
 }
+
+// Other subjects with unread review reminders. The backend may send several
+// reminders for one subject (one per week), so count distinct titles.
+export function otherReviewReminderCount(
+  items: PortalNotification[],
+  shown: Pick<PortalNotification, "title">,
+) {
+  return new Set(
+    items
+      .filter(
+        (item) =>
+          !item.readAt &&
+          item.title.startsWith("Nhắc ôn tập:") &&
+          item.title !== shown.title,
+      )
+      .map((item) => item.title),
+  ).size;
+}

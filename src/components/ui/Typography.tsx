@@ -1,5 +1,9 @@
 import { forwardRef } from "react";
-import type { TextInputProps, TextProps } from "react-native";
+import type {
+  TextInputInstance,
+  TextInputProps,
+  TextProps,
+} from "react-native";
 import { Text as NativeText, TextInput as NativeTextInput } from "react-native";
 
 type FontClass =
@@ -77,7 +81,7 @@ export function AppText({
 }
 
 export const AppTextInput = forwardRef<
-  NativeTextInput,
+  TextInputInstance,
   TextInputProps & { className?: string; variant?: TextVariant }
 >(function AppTextInput({ variant, className, style, ...props }, ref) {
   // Line height on Android inputs shifts the caret, so inputs take size and weight only.

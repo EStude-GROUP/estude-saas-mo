@@ -15,7 +15,7 @@ export const colors = {
   ink: "#12233f",
   muted: "#64748b",
   subtle: "#94a3b8",
-  line: "#e2e8f0",
+  line: "#e9eef5",
   white: "#FFFFFF",
   danger: "#DC5A5A",
   success: "#45A77C",

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
+import { FilterButton, FilterSheet } from "@/components/ui/FilterSheet";
 import { AppCard } from "@/components/ui/AppCard";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppTextField } from "@/components/ui/AppTextField";
@@ -32,6 +33,7 @@ export function ExamReviewScreen({
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("all");
   const [priority, setPriority] = useState("all");
+  const [showFilters, setShowFilters] = useState(false);
   const reviewable = studentReviewAttempts(state.data?.examResults ?? []);
   const items = studentReviewAttempts(
     state.data?.examResults ?? [],
@@ -57,16 +59,34 @@ export function ExamReviewScreen({
         variant="secondary"
         onPress={() => onNavigate({ screen: "study-quiz" })}
       />
-      <AppTextField
-        label="Tìm bài kiểm tra"
-        icon="search"
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Tên bài hoặc môn học"
-      />
-      <DataState state={state}>
+      <View className="flex-row items-end gap-2">
+        <View className="flex-1">
+          <AppTextField
+            label="Tìm bài kiểm tra"
+            icon="search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Tên bài hoặc môn học"
+          />
+        </View>
+        <FilterButton
+          label="Bộ lọc bài cần ôn"
+          count={Number(subject !== "all") + Number(priority !== "all")}
+          onPress={() => setShowFilters(true)}
+        />
+      </View>
+      <FilterSheet
+        visible={showFilters}
+        onClose={() => setShowFilters(false)}
+        onReset={() => {
+          setSubject("all");
+          setPriority("all");
+        }}
+        resultLabel={`Xem ${items.length} bài`}
+      >
         <Chips
           label="Môn học"
+          wrap
           value={subject}
           onChange={setSubject}
           items={[
@@ -83,6 +103,7 @@ export function ExamReviewScreen({
         />
         <Chips
           label="Ưu tiên ôn tập"
+          wrap
           value={priority}
           onChange={setPriority}
           items={[
@@ -91,6 +112,8 @@ export function ExamReviewScreen({
             { id: "optional", label: "Gợi ý ôn thêm" },
           ]}
         />
+      </FilterSheet>
+      <DataState state={state}>
         <AppCard className="p-5">
           <Text variant="body" className="font-bold text-ink">
             {reviewable.length} bài cần ôn ·{" "}

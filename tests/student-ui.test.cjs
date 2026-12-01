@@ -65,6 +65,7 @@ function runtime(overrides = {}) {
     },
     "@/features/student/components/StudentUI": {
       StudentPage: host("StudentPage"),
+      BrandHero: host("BrandHero"),
       Chips: host("Chips"),
       ErrorNotice: host("ErrorNotice"),
       LabelValue: host("LabelValue"),
@@ -787,7 +788,7 @@ test("student activity shows a single feed, opens notifications and resets combi
   await act(async () => status().props.onChange("unread"));
   assert.equal(cards().length, 1);
   assert.ok(text(cards()[0]).includes("New notification"));
-  await click(tree, "Xóa bộ lọc");
+  await act(async () => tree.root.findAllByType("Pressable").find((node) => node.props.accessibilityLabel === "Xóa bộ lọc").props.onPress());
   assert.equal(cards().length, 2);
   const beforeRefresh = refreshes;
   await act(async () => tree.root.findByType("StudentPage").props.onRefresh());
@@ -987,21 +988,32 @@ test("bottom navigation opens coach/plans and profile is a separate page with ne
   const select = async (label) => act(async () => tabs().find((node) => node.props.accessibilityLabel === label).props.onPress());
   await act(async () => tree.root.findByType("HomeScreen").props.onOpenCalendar());
   assert.equal(tree.root.findAllByType("CalendarScreen").length, 1);
+  assert.equal(tabs().length, 0, "menu screens hide the tabs and offer Quay lại");
+  await act(async () => tree.root.findByType("CalendarScreen").props.onBack());
+  assert.equal(tree.root.findAllByType("HomeScreen").length, 1, "back returns to the tab it was opened from");
   assert.equal(tabs().length, 5);
-  await select("Trang chủ");
   await select("Study Coach");
   assert.equal(tree.root.findAllByType("StudyCoachHomeScreen").length, 1);
+  await act(async () => tree.root.findByType("StudyCoachHomeScreen").props.onFlashcards());
+  assert.equal(tabs().length, 0, "flashcards hide the bottom tabs");
+  await act(async () => tree.root.findByType("FlashcardsScreen").props.onBack());
+  assert.equal(tabs().length, 5);
+  assert.equal(tabs().find((node) => node.props.accessibilityState?.selected)?.props.accessibilityLabel, "Study Coach");
   await select("Lộ trình");
   const plans = tree.root.findByType("LearningPlansScreen");
   assert.equal(plans.props.onBack, undefined);
   await act(async () => plans.props.onNavigate({ screen: "plan", planId: "plan" }));
   assert.equal(tree.root.findByType("StudentWorkspace").props.route.screen, "plan");
+  assert.equal(tabs().length, 0, "nested screens hide the bottom tabs");
+  await act(async () => tree.root.findByType("StudentWorkspace").props.onBack());
+  assert.equal(tabs().length, 5);
   await select("Lớp học");
   await act(async () => tree.root.findByType("CoursesScreen").props.onOpenCourse("class", "subject"));
   await act(async () => tree.root.findByType("StudentWorkspace").props.onNavigate({ screen: "exam", examId: "exam" }));
   assert.equal(tree.root.findByType("StudentWorkspace").props.route.screen, "exam");
   await act(async () => tree.root.findByType("StudentWorkspace").props.onBack());
   assert.equal(tree.root.findByType("StudentWorkspace").props.route.screen, "course");
+  await act(async () => tree.root.findByType("StudentWorkspace").props.onBack());
   await select("Trang chủ");
   await act(async () => tree.root.findByType("HomeScreen").props.onOpenProfile());
   assert.equal(tabs().length, 0);
@@ -1126,4 +1138,68 @@ test('school header renders the uploaded school image and never substitutes init
   assert.equal(tree.root.findAllByType('Image').length, 0);
   assert.ok(JSON.stringify(tree.toJSON()).includes('Trường Gamma'));
   await unmount(tree);
+});
+
+test("review reminder shows once per sign-in even with several subjects", async () => {
+  const opened = [];
+  let items = ["history", "history", "math", "physics", "physics"].map((subject, index) => ({
+    id: `${subject}-${index}`, title: `Nhắc ôn tập: ${subject}`, message: "Ôn lại", readAt: null,
+  }));
+  const app = runtime({
+    "@/features/engagement/context/StudentNotifications": { useStudentNotifications: () => ({
+      data: items, unreadCount: items.length, isLoading: false, error: null, reload: async () => {},
+      open: async (item) => { opened.push(item.id); items = items.map((entry) => entry.id === item.id ? { ...entry, readAt: "now" } : entry); },
+    }) },
+  });
+  const { StudyReviewReminder } = app.load("@/features/engagement/components/StudyReviewReminder");
+  const text = (tree) => tree.root.findAllByType("Text").map((node) => node.props.children).flat().join(" ");
+  const button = (tree, label) => tree.root.findAllByType("AppButton").find((node) => node.props.label === label);
+
+  const later = await mount(StudyReviewReminder, { blocked: false, onNavigate() {} });
+  assert.equal(later.root.findByType("Modal").props.visible, true);
+  assert.match(text(later), /Nhắc ôn tập: history/);
+  assert.match(text(later), /Bạn còn 2 môn khác cần ôn tập\./);
+  await act(async () => button(later, "Để sau").props.onPress());
+  assert.equal(later.root.findByType("Modal").props.visible, false, "no second popup after Để sau");
+  await act(async () => later.unmount());
+
+  const now = await mount(StudyReviewReminder, { blocked: false, onNavigate() {} });
+  await act(async () => { button(now, "Ôn ngay").props.onPress(); await new Promise(setImmediate); });
+  assert.deepEqual(opened, ["history-0"]);
+  await act(async () => now.update(React.createElement(StudyReviewReminder, { blocked: false, onNavigate() {} })));
+  assert.equal(now.root.findByType("Modal").props.visible, false, "no second popup after Ôn ngay");
+  await act(async () => now.unmount());
+
+  items = [items[0], items[1]];
+  const single = await mount(StudyReviewReminder, { blocked: false, onNavigate() {} });
+  assert.doesNotMatch(text(single), /môn khác/, "repeat reminders for one subject are not other subjects");
+  await act(async () => single.unmount());
+});
+
+test("grade view follows the web gradebook rules", () => {
+  const view = runtime().load("@/features/student/grades-view");
+  assert.equal(view.gradeText(null), "—");
+  assert.equal(view.gradeText(0), "0.0", "a zero is a result, not a blank");
+  assert.equal(view.gradeText("PASS"), "Đạt");
+  assert.equal(view.outcomeText({ average: 7.25, assessment: null, complete: true }), "7.3");
+  assert.equal(view.outcomeText({ average: 9, assessment: null, complete: false }), "Chưa đủ");
+  assert.equal([8, 6.5, 5, 4.9, null].map(view.markTone).join(), "good,fair,pass,fail,none");
+  assert.equal(view.slotLabel("TX2"), "Thường xuyên 2");
+  assert.equal(view.slotLabel("CK"), "Cuối kỳ");
+  assert.equal(view.slotLabel(null), "Chưa tính vào TX/GK/CK");
+  const item = { publicationStatus: "PUBLISHED", evaluationStatus: "GRADED", score: 8, maxScore: 10, assessment: null };
+  assert.equal(view.activityGradeText(item), "8/10");
+  assert.equal(view.activityGradeText({ ...item, evaluationStatus: "MISSING" }), "Chưa nộp");
+  assert.equal(view.activityGradeText({ ...item, evaluationStatus: "EXCUSED" }), "Được miễn");
+  const internal = { excused: false, publishedAt: "2026-11-01", publicationStatus: "PUBLISHED", evaluationStatus: "GRADED", score: 4, maxScore: 5, normalizedScore: 8, assessment: null };
+  assert.equal(view.internalScore(internal), 8);
+  assert.equal(view.internalScore({ ...internal, publishedAt: null }), null);
+  assert.equal(view.internalResultText({ ...internal, publishedAt: null }), "Chưa công bố điểm");
+  const report = {
+    years: [{ id: "old", status: "COMPLETED" }, { id: "now", status: "ACTIVE" }],
+    classes: [{ id: "c-old", academicYearId: "old" }, { id: "c-now", academicYearId: "now" }],
+    terms: [{ id: "t1", academicYearId: "now", status: "COMPLETED" }, { id: "t2", academicYearId: "now", status: "ACTIVE" }],
+  };
+  assert.equal(JSON.stringify(view.defaultGradeSelection(report)), JSON.stringify({ yearId: "now", classId: "c-now", termId: "t2" }));
+  assert.equal(view.defaultGradeSelection({ ...report, terms: [] }).termId, "all");
 });

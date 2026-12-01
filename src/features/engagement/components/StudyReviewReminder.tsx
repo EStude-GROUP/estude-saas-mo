@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Modal, View } from "react-native";
 import { AppText as Text } from "@/components/ui/Typography";
 import { AppCard } from "@/components/ui/AppCard";
@@ -6,7 +6,10 @@ import { AppButton } from "@/components/ui/AppButton";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import type { StudentNavigate } from "@/navigation/student-routes";
 import { useStudentNotifications } from "../context/StudentNotifications";
-import { nextReviewReminder } from "../notification-view";
+import {
+  nextReviewReminder,
+  otherReviewReminderCount,
+} from "../notification-view";
 
 export function StudyReviewReminder({
   blocked,
@@ -16,17 +19,19 @@ export function StudyReviewReminder({
   onNavigate: StudentNavigate;
 }) {
   const notifications = useStudentNotifications();
-  const dismissed = useRef(new Set<string>());
-  const [, update] = useState(0);
+  // One reminder per sign-in: the parent keys this component by user id, so
+  // closing or acting on it hides every other subject until the next login.
+  const [done, setDone] = useState(false);
   const action = useAsyncAction();
-  const item = blocked
-    ? null
-    : nextReviewReminder(notifications.data, dismissed.current);
+  const item =
+    blocked || done ? null : nextReviewReminder(notifications.data, new Set());
+  const others = item
+    ? otherReviewReminderCount(notifications.data, item)
+    : 0;
   function dismiss() {
     if (item && !action.busy) {
-      dismissed.current.add(item.id);
       action.setError(null);
-      update((value) => value + 1);
+      setDone(true);
     }
   }
   return (
@@ -40,6 +45,11 @@ export function StudyReviewReminder({
         <AppCard className="gap-4 p-6">
           <Text variant="heading" className="font-extrabold text-ink">{item?.title}</Text>
           <Text variant="label" className="font-normal text-muted">{item?.message}</Text>
+          {others > 0 ? (
+            <Text variant="label" className="font-semibold text-ink">
+              {`Bạn còn ${others} môn khác cần ôn tập.`}
+            </Text>
+          ) : null}
           {action.error ? (
             <Text accessibilityRole="alert" variant="label" className="font-normal text-red-700">
               {action.error}
@@ -50,9 +60,12 @@ export function StudyReviewReminder({
             loading={action.busy}
             onPress={() => {
               if (item)
-                void action.run(() =>
-                  notifications.open(item, onNavigate, { screen: "review" }),
-                );
+                void action.run(async () => {
+                  await notifications.open(item, onNavigate, {
+                    screen: "review",
+                  });
+                  setDone(true);
+                });
             }}
           />
           <AppButton

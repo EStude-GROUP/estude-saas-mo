@@ -4,10 +4,16 @@ import { Pressable, View } from "react-native";
 import { AppCard } from "@/components/ui/AppCard";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppTextField } from "@/components/ui/AppTextField";
-import { AppText as Text } from "@/components/ui/Typography";
+import {
+  AppText as Text,
+  AppTextInput as TextInput,
+} from "@/components/ui/Typography";
+import { Icon } from "@/components/ui/Icon";
+import { colors } from "@/theme/colors";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { studentApi } from "@/features/student/api/student-api";
 import {
+  BrandHero,
   StudentPage,
   Chips,
   DataState,
@@ -49,7 +55,7 @@ export function LearningPlansScreen({
     () => studentApi.plans(accessToken!),
     [accessToken],
   );
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
   const [query, setQuery] = useState("");
   const items =
     state.data?.filter(
@@ -58,74 +64,239 @@ export function LearningPlansScreen({
           .toLocaleLowerCase("vi")
           .includes(query.toLocaleLowerCase("vi")) &&
         (filter === "all" ||
-          (filter === "active"
-            ? ["ASSIGNED", "IN_PROGRESS", "NEEDS_ADJUSTMENT"].includes(
-                plan.status,
-              )
-            : ["COMPLETED", "ACHIEVED", "WAITING_REASSESSMENT"].includes(
-                plan.status,
-              ))),
+          (filter === "active" ? ACTIVE : DONE).includes(plan.status)),
     ) ?? [];
+  const activeCount =
+    state.data?.filter((plan) => ACTIVE.includes(plan.status)).length ?? 0;
+  const doneCount =
+    state.data?.filter((plan) => DONE.includes(plan.status)).length ?? 0;
+  const filtered = Boolean(query.trim()) || filter !== "all";
   return (
     <StudentPage
       title="Lộ trình ôn tập"
-      subtitle="Các bước ôn tập và mục tiêu do giáo viên giao cho bạn."
+      hideHeader
       onBack={onBack}
       onRefresh={() => void state.reload()}
       refreshing={state.isLoading}
     >
-      <AppTextField
-        label="Tìm lộ trình"
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Tên lộ trình"
-        icon="search"
+      <BrandHero
+        icon="list-checks"
+        title="Lộ trình ôn tập"
+        subtitle="Bước ôn tập và mục tiêu từ giáo viên"
+        inset={!onBack}
+        stats={
+          state.data?.length
+            ? [
+                { value: activeCount, label: "đang học" },
+                { value: doneCount, label: "đã xong" },
+              ]
+            : []
+        }
       />
-      <Chips
-        label="Trạng thái"
-        value={filter}
-        onChange={setFilter}
-        items={[
-          { id: "all", label: "Tất cả" },
-          { id: "active", label: "Đang thực hiện" },
-          { id: "done", label: "Đã học xong" },
-        ]}
-      />
-      <DataState state={state} empty={!items.length}>
-        {items.map((plan) => (
+      <View className="mt-2 h-14 flex-row items-center rounded-2xl border border-line bg-white px-4">
+        <Icon name="search" size={22} color={colors.muted} />
+        <TextInput
+          accessibilityLabel="Tìm lộ trình"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Tìm theo tên lộ trình"
+          placeholderTextColor={colors.subtle}
+          returnKeyType="search"
+          variant="lead"
+          className="min-w-0 flex-1 px-3 text-ink"
+        />
+        {query ? (
           <Pressable
-            key={plan.id}
             accessibilityRole="button"
-            onPress={() => onNavigate({ screen: "plan", planId: plan.id })}
+            accessibilityLabel="Xoá tìm kiếm"
+            hitSlop={10}
+            onPress={() => setQuery("")}
           >
-            <AppCard className="p-5">
-              <Text variant="caption" className="font-bold text-brand-700">
-                {statusLabels[plan.status]}
-              </Text>
-              <Text variant="heading" className="mt-2 font-bold text-ink">
-                {plan.title}
-              </Text>
-              <Text variant="label" className="font-normal mt-2 text-muted">
-                {plan.summary}
-              </Text>
-              <LabelValue
-                label="Tiến độ"
-                value={`${plan.tasks.filter((task) => task.progress?.status === "COMPLETED").length}/${plan.tasks.filter((task) => task.status !== "CANCELLED").length} bước`}
-              />
-              <LabelValue
-                label="Hạn hoàn thành"
-                value={dateLabel(plan.dueAt)}
-              />
-              <Text variant="label" className="mt-3 font-bold text-brand-700">
-                Mở lộ trình →
-              </Text>
-            </AppCard>
+            <Icon name="x" size={22} color={colors.muted} />
           </Pressable>
-        ))}
-      </DataState>
+        ) : null}
+      </View>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Trạng thái"
+        className="flex-row rounded-2xl bg-slate-100 p-1"
+      >
+        {FILTERS.map((item) => {
+          const on = filter === item.id;
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="radio"
+              accessibilityLabel={item.label}
+              accessibilityState={{ checked: on }}
+              onPress={() => setFilter(item.id)}
+              className={`min-h-11 flex-1 items-center justify-center rounded-xl px-2 ${on ? "bg-white" : ""}`}
+            >
+              <Text
+                variant="label"
+                numberOfLines={1}
+                className={`font-bold ${on ? "text-brand-700" : "text-muted"}`}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {state.isLoading || state.error ? (
+        <DataState state={state}>{null}</DataState>
+      ) : items.length ? (
+        <View className="gap-3">
+          {items.map((plan) => (
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              onPress={() => onNavigate({ screen: "plan", planId: plan.id })}
+            />
+          ))}
+        </View>
+      ) : (
+        <AppCard className="items-center px-6 py-8">
+          <View className="size-16 items-center justify-center rounded-3xl bg-brand-50">
+            <Icon
+              name={filtered ? "search" : "list-checks"}
+              size={30}
+              color={colors.brand[600]}
+            />
+          </View>
+          <Text variant="heading" className="mt-4 text-center text-ink">
+            {filtered ? "Không tìm thấy lộ trình" : "Chưa có lộ trình nào"}
+          </Text>
+          <Text variant="label" className="mt-1.5 text-center font-normal text-muted">
+            {filtered
+              ? "Thử từ khoá khác hoặc chọn trạng thái Tất cả."
+              : "Khi giáo viên giao lộ trình ôn tập, bạn sẽ thấy các bước cần làm ở đây."}
+          </Text>
+          {filtered ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setQuery("");
+                setFilter("all");
+              }}
+              className="mt-4 min-h-11 justify-center rounded-full bg-brand-50 px-5"
+            >
+              <Text variant="label" className="font-bold text-brand-700">
+                Xoá bộ lọc
+              </Text>
+            </Pressable>
+          ) : null}
+        </AppCard>
+      )}
     </StudentPage>
   );
 }
+
+const ACTIVE: LearningPlan["status"][] = [
+  "ASSIGNED",
+  "IN_PROGRESS",
+  "NEEDS_ADJUSTMENT",
+];
+const DONE: LearningPlan["status"][] = [
+  "COMPLETED",
+  "ACHIEVED",
+  "WAITING_REASSESSMENT",
+];
+const FILTERS = [
+  { id: "all", label: "Tất cả" },
+  { id: "active", label: "Đang thực hiện" },
+  { id: "done", label: "Đã học xong" },
+] as const;
+
+const statusTone: Record<LearningPlan["status"], string> = {
+  DRAFT: "bg-slate-100 text-muted",
+  ASSIGNED: "bg-brand-50 text-brand-700",
+  IN_PROGRESS: "bg-brand-50 text-brand-700",
+  WAITING_REASSESSMENT: "bg-violet-50 text-violet-700",
+  COMPLETED: "bg-emerald-50 text-emerald-700",
+  ACHIEVED: "bg-emerald-50 text-emerald-700",
+  NEEDS_ADJUSTMENT: "bg-orange-50 text-orange-700",
+  CANCELLED: "bg-slate-100 text-muted",
+};
+
+function PlanCard({
+  plan,
+  onPress,
+}: {
+  plan: LearningPlan;
+  onPress: () => void;
+}) {
+  const tasks = plan.tasks.filter((task) => task.status !== "CANCELLED");
+  const done = tasks.filter(
+    (task) => task.progress?.status === "COMPLETED",
+  ).length;
+  const percent = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
+  const [bg, fg] = statusTone[plan.status].split(" ");
+  const overdue =
+    !!plan.dueAt &&
+    ACTIVE.includes(plan.status) &&
+    Date.parse(plan.dueAt) < Date.now();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Mở lộ trình ${plan.title}`}
+      onPress={onPress}
+    >
+      <AppCard className="p-5">
+        <View className="flex-row items-center gap-2">
+          <View className={`rounded-lg px-2.5 py-1 ${bg}`}>
+            <Text variant="label" className={`font-bold ${fg}`}>
+              {statusLabels[plan.status]}
+            </Text>
+          </View>
+          {overdue ? (
+            <View className="rounded-lg bg-red-50 px-2.5 py-1">
+              <Text variant="label" className="font-bold text-red-700">
+                Quá hạn
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <View className="mt-3 flex-row items-center gap-3">
+          <View className="min-w-0 flex-1">
+            <Text variant="heading" className="text-xl font-extrabold text-ink" numberOfLines={2}>
+              {plan.title}
+            </Text>
+            {plan.summary ? (
+              <Text variant="body" className="mt-1 text-muted" numberOfLines={2}>
+                {plan.summary}
+              </Text>
+            ) : null}
+          </View>
+          <Icon name="chevron-right" size={24} color={colors.subtle} />
+        </View>
+        <View className="mt-4">
+          <View className="flex-row items-baseline justify-between">
+            <Text variant="label" className="font-bold text-ink">
+              {done}/{tasks.length} bước
+            </Text>
+            <Text variant="label" className="font-bold text-brand-700">
+              {percent}%
+            </Text>
+          </View>
+          <View className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+            <View
+              className={`h-full rounded-full ${percent === 100 ? "bg-emerald-500" : "bg-brand-500"}`}
+              style={{ width: `${percent}%` }}
+            />
+          </View>
+        </View>
+        <View className="mt-4 flex-row items-center gap-2">
+          <Icon name="calendar" size={18} color={colors.muted} />
+          <Text variant="label" className="font-normal text-muted">
+            Hạn: {plan.dueAt ? dateLabel(plan.dueAt) : "Không giới hạn"}
+          </Text>
+        </View>
+      </AppCard>
+    </Pressable>
+  );
+}
+
 
 export function LearningPlanDetailScreen({
   planId,

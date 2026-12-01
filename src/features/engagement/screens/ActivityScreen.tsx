@@ -2,7 +2,7 @@ import { Alert } from "@/lib/alert";
 import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Icon } from "@/components/ui/Icon";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import {
   AppText as Text,
   AppTextInput as TextInput,
@@ -28,18 +28,23 @@ import type {
   TeacherAssignedClass,
 } from "@/types/learning";
 
+import { DatePickerField } from "@/components/ui/DatePickerField";
+import { FilterButton, FilterSheet } from "@/components/ui/FilterSheet";
+import { calendarDay, calendarZone } from "@/features/learning/calendar-view";
 import { useStudentNotifications } from "@/features/engagement/context/StudentNotifications";
-import { studentActivityItems, type ActivityFilter } from "../student-activity-view";
+import {
+  studentActivityItems,
+  type ActivityFilter,
+} from "../student-activity-view";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import {
+  BrandHero,
   StudentPage,
   Chips,
   ErrorNotice,
 } from "@/features/student/components/StudentUI";
-import {
-  type StudentNavigate,
-} from "@/navigation/student-routes";
+import { type StudentNavigate } from "@/navigation/student-routes";
 
 const attendanceLabels: Record<AttendanceStatus, string> = {
   NOT_MARKED: "Chưa điểm danh",
@@ -91,9 +96,27 @@ function StudentActivity({
   const [showFilters, setShowFilters] = useState(false);
   const [subject, setSubject] = useState("all");
   const [date, setDate] = useState("");
-  const activities = studentActivityItems(feed.data, state.data?.attendance ?? [], {
-    status: filter, subject, date,
-  });
+  const activities = studentActivityItems(
+    feed.data,
+    state.data?.attendance ?? [],
+    {
+      status: filter,
+      subject,
+      date,
+    },
+  );
+  const activeDays = useMemo(
+    () =>
+      new Set([
+        ...feed.data.map((item) =>
+          calendarDay(new Date(item.createdAt), calendarZone),
+        ),
+        ...(state.data?.attendance ?? []).map((item) =>
+          item.sessionDate.slice(0, 10),
+        ),
+      ]),
+    [feed.data, state.data?.attendance],
+  );
   const subjects = Array.from(
     new Map(
       state.data?.attendance
@@ -104,73 +127,239 @@ function StudentActivity({
   async function open(item: PortalNotification) {
     await action.run(() => feed.open(item, onNavigate));
   }
+  const filtered = filter !== "all" || subject !== "all" || Boolean(date);
+  const filterCount =
+    Number(!["all", "unread", "read"].includes(filter)) +
+    Number(subject !== "all") +
+    Number(Boolean(date));
+  let lastDay = "";
   return (
     <StudentPage
       title="Hoạt động"
-      subtitle="Thông báo và lịch sử điểm danh của bạn."
+      hideHeader
       refreshing={state.isLoading || feed.isLoading}
       onRefresh={() => {
         void state.reload();
         void feed.reload();
       }}
     >
-      <View className="flex-row items-center justify-between gap-3">
-        <Text variant="label" className="flex-1 font-semibold text-muted">
-          {feed.unreadCount} thông báo chưa đọc
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Bộ lọc hoạt động" accessibilityState={{ expanded: showFilters }} onPress={() => setShowFilters((value) => !value)} className="min-h-11 flex-row items-center gap-2 rounded-full bg-white px-4">
-          <Icon name="sliders" size={16} color={colors.brand[700]} />
-          <Text variant="label" className="font-bold text-brand-700">Bộ lọc{filter !== "all" || subject !== "all" || date ? " •" : ""}</Text>
-        </Pressable>
+      <BrandHero
+        icon="bell"
+        title="Hoạt động"
+        subtitle="Thông báo và lịch sử điểm danh"
+        stats={[
+          { value: feed.unreadCount, label: "chưa đọc" },
+          { value: feed.data.length, label: "thông báo" },
+        ]}
+      />
+      <View className="mt-2 flex-row items-center gap-2">
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Lọc nhanh"
+          className="flex-1 flex-row rounded-2xl bg-slate-100 p-1"
+        >
+          {QUICK.map((item) => {
+            const on = filter === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="radio"
+                accessibilityLabel={item.label}
+                accessibilityState={{ checked: on }}
+                onPress={() => setFilter(item.id)}
+                className={`min-h-11 flex-1 flex-row items-center justify-center gap-1.5 rounded-xl px-2 ${on ? "bg-white" : ""}`}
+              >
+                <Text
+                  variant="label"
+                  numberOfLines={1}
+                  className={`font-bold ${on ? "text-brand-700" : "text-muted"}`}
+                >
+                  {item.label}
+                </Text>
+                {item.id === "unread" && feed.unreadCount ? (
+                  <View className="min-w-6 items-center rounded-full bg-red-500 px-1.5">
+                    <Text variant="caption" className="font-bold text-white">
+                      {feed.unreadCount > 99 ? "99+" : feed.unreadCount}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+        <FilterButton
+          label="Bộ lọc hoạt động"
+          count={filterCount}
+          onPress={() => setShowFilters(true)}
+        />
       </View>
-      {showFilters ? (
-        <View className="gap-4">
-            <Chips<ActivityFilter>
-              label="Trạng thái hoạt động"
-              value={filter}
-              onChange={setFilter}
-              items={[
-                { id: "all", label: "Tất cả" },
-                { id: "unread", label: "Thông báo chưa đọc" },
-                { id: "read", label: "Thông báo đã đọc" },
-                ...Object.entries(attendanceLabels).map(([id, label]) => ({
-                  id: id as AttendanceStatus,
-                  label,
-                })),
-              ]}
+      <FilterSheet
+        visible={showFilters}
+        onClose={() => setShowFilters(false)}
+        onReset={() => {
+          setFilter("all");
+          setSubject("all");
+          setDate("");
+        }}
+        resultLabel={`Xem ${activities.length} mục`}
+      >
+        <Chips<ActivityFilter>
+          label="Trạng thái hoạt động"
+          wrap
+          value={filter}
+          onChange={setFilter}
+          items={[
+            { id: "all", label: "Tất cả" },
+            { id: "unread", label: "Thông báo chưa đọc" },
+            { id: "read", label: "Thông báo đã đọc" },
+            ...Object.entries(attendanceLabels).map(([id, label]) => ({
+              id: id as AttendanceStatus,
+              label,
+            })),
+          ]}
+        />
+        <Chips
+          label="Môn học"
+          wrap
+          value={subject}
+          onChange={setSubject}
+          items={[
+            { id: "all", label: "Tất cả môn" },
+            ...subjects.map((item) => ({ id: item.id, label: item.name })),
+          ]}
+        />
+        <DatePickerField
+          label="Ngày"
+          value={date}
+          onChange={setDate}
+          today={calendarDay(new Date(), calendarZone)}
+          markedDays={activeDays}
+          placeholder="Tất cả ngày"
+        />
+      </FilterSheet>
+      <ErrorNotice message={action.error} />
+      {feed.error ? (
+        <ScreenState
+          title="Không thể tải thông báo"
+          message={feed.error}
+          onRetry={() => void feed.reload()}
+        />
+      ) : null}
+      {state.error ? (
+        <ScreenState
+          title="Không thể tải điểm danh"
+          message={state.error}
+          onRetry={() => void state.reload()}
+        />
+      ) : null}
+      <View>
+        {activities.map((entry) => {
+          const day = dayLabel(entry.time);
+          const header = day !== lastDay ? day : null;
+          lastDay = day;
+          return (
+            <View key={`${entry.type}:${entry.item.id}`}>
+              {header ? (
+                <Text
+                  variant="label"
+                  className="mb-2 mt-3 font-bold uppercase tracking-wide text-subtle"
+                >
+                  {header}
+                </Text>
+              ) : null}
+              {entry.type === "notification" ? (
+                <NotificationCard
+                  item={entry.item}
+                  onRead={() => {
+                    if (!action.busy) void open(entry.item);
+                  }}
+                />
+              ) : (
+                <AttendanceCard item={entry.item} />
+              )}
+            </View>
+          );
+        })}
+      </View>
+      {state.isLoading || feed.isLoading ? (
+        <ScreenState loading />
+      ) : !activities.length && !state.error && !feed.error ? (
+        <View className="items-center rounded-3xl border border-line bg-white px-6 py-8">
+          <View className="size-16 items-center justify-center rounded-3xl bg-brand-50">
+            <Icon
+              name={filtered ? "search" : "bell"}
+              size={30}
+              color={colors.brand[600]}
             />
-            <Chips
-              label="Môn học"
-              value={subject}
-              onChange={setSubject}
-              items={[
-                { id: "all", label: "Tất cả môn" },
-                ...subjects.map((item) => ({ id: item.id, label: item.name })),
-              ]}
-            />
-            <AppTextField
-              label="Ngày (YYYY-MM-DD), bỏ trống để xem tất cả"
-              value={date}
-              onChangeText={setDate}
-              placeholder="2026-10-03"
-              autoCapitalize="none"
-            />
-            <AppButton label="Xóa bộ lọc" variant="secondary" onPress={() => {
-              setFilter("all"); setSubject("all"); setDate("");
-            }} />
+          </View>
+          <Text variant="heading" className="mt-4 text-center text-ink">
+            {filtered ? "Không có hoạt động phù hợp" : "Chưa có hoạt động"}
+          </Text>
+          <Text
+            variant="label"
+            className="mt-1.5 text-center font-normal text-muted"
+          >
+            {filtered
+              ? "Thử đổi bộ lọc để xem thêm."
+              : "Thông báo mới và điểm danh sẽ hiện ở đây."}
+          </Text>
         </View>
       ) : null}
-      <ErrorNotice message={action.error} />
-      {feed.error ? <ScreenState title="Không thể tải thông báo" message={feed.error} onRetry={() => void feed.reload()} /> : null}
-      {state.error ? <ScreenState title="Không thể tải điểm danh" message={state.error} onRetry={() => void state.reload()} /> : null}
-      {activities.map((entry) => entry.type === "notification" ? (
-        <NotificationCard key={`notification:${entry.item.id}`} item={entry.item} onRead={() => {
-          if (!action.busy) void open(entry.item);
-        }} />
-      ) : <AttendanceCard key={`attendance:${entry.item.id}`} item={entry.item} />)}
-      {state.isLoading || feed.isLoading ? <ScreenState loading /> : !activities.length && !state.error && !feed.error ? <Empty text="Không có hoạt động phù hợp." /> : null}
     </StudentPage>
   );
+}
+
+const QUICK: Array<{ id: ActivityFilter; label: string }> = [
+  { id: "all", label: "Tất cả" },
+  { id: "unread", label: "Chưa đọc" },
+  { id: "read", label: "Đã đọc" },
+];
+
+function dayLabel(time: number) {
+  if (!time) return "Trước đó";
+  const key = (value: Date) => value.toLocaleDateString("vi-VN");
+  const day = new Date(time);
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  if (key(day) === key(today)) return "Hôm nay";
+  if (key(day) === key(yesterday)) return "Hôm qua";
+  return day.toLocaleDateString("vi-VN", {
+    weekday: "long",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+/** Show ISO timestamps embedded in server messages as local Vietnamese time. */
+function readableMessage(message: string) {
+  return message.replace(
+    /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})/g,
+    (iso) => {
+      const at = new Date(iso);
+      return Number.isNaN(at.getTime())
+        ? iso
+        : at.toLocaleString("vi-VN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+          });
+    },
+  );
+}
+
+function notificationKind(title: string): { icon: IconName; tone: string } {
+  if (title.startsWith("Nhắc ôn tập"))
+    return { icon: "repeat", tone: "bg-orange-500" };
+  if (title.startsWith("Bài kiểm tra"))
+    return { icon: "clipboard", tone: "bg-violet-500" };
+  if (title.startsWith("Đã công bố"))
+    return { icon: "award", tone: "bg-emerald-500" };
+  if (title.startsWith("Bài tập"))
+    return { icon: "file-text", tone: "bg-brand-500" };
+  return { icon: "bell", tone: "bg-brand-500" };
 }
 
 function TeacherActivity({ accessToken }: { accessToken: string }) {
@@ -476,7 +665,8 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
       {error ? (
         <Text
           accessibilityRole="alert"
-          variant="label" className="mt-4 rounded-2xl bg-red-50 p-4 font-semibold text-red-700"
+          variant="label"
+          className="mt-4 rounded-2xl bg-red-50 p-4 font-semibold text-red-700"
         >
           {error}
         </Text>
@@ -515,7 +705,10 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
               ) : null}
               {session ? (
                 <>
-                  <Text variant="label" className="mt-4 font-semibold text-muted">
+                  <Text
+                    variant="label"
+                    className="mt-4 font-semibold text-muted"
+                  >
                     Trạng thái: {session.session.status} · Chưa điểm danh:{" "}
                     {session.summary.NOT_MARKED}
                   </Text>
@@ -697,7 +890,10 @@ function ParentActivity({ accessToken }: { accessToken: string }) {
               data.upcomingExams.map((exam) => (
                 <AppCard key={exam.id} className="mb-3 p-5">
                   <View className="h-1 w-8 rounded-full bg-orange-400" />
-                  <Text variant="caption" className="mt-3 font-semibold text-muted">
+                  <Text
+                    variant="caption"
+                    className="mt-3 font-semibold text-muted"
+                  >
                     {exam.subjectName} · {exam.className}
                   </Text>
                   <Text variant="body" className="mt-1 font-extrabold text-ink">
@@ -743,7 +939,9 @@ function AdminAutomaticNotifications() {
       </AppCard>
       <Section title="Nguyên tắc gửi">
         <AppCard className="p-5">
-          <Text variant="label" className="font-bold text-ink">Đúng người nhận</Text>
+          <Text variant="label" className="font-bold text-ink">
+            Đúng người nhận
+          </Text>
           <Text variant="label" className="font-normal mt-2 text-muted">
             Tài khoản không thay đổi quyền sẽ không nhận thông báo thừa.
           </Text>
@@ -771,7 +969,9 @@ function Section({
 }) {
   return (
     <View className="mt-6">
-      <Text variant="heading" className="mb-3 font-extrabold text-ink">{title}</Text>
+      <Text variant="heading" className="mb-3 font-extrabold text-ink">
+        {title}
+      </Text>
       {children}
     </View>
   );
@@ -779,7 +979,9 @@ function Section({
 function Empty({ text }: { text: string }) {
   return (
     <AppCard className="p-4">
-      <Text variant="body" className="text-center text-muted">{text}</Text>
+      <Text variant="body" className="text-center text-muted">
+        {text}
+      </Text>
     </AppCard>
   );
 }
@@ -800,7 +1002,8 @@ function Chip({
       className={`min-h-11 justify-center rounded-full px-4 ${active ? "bg-brand-600" : "bg-white"}`}
     >
       <Text
-        variant="label" className={`font-bold ${active ? "text-white" : "text-muted"}`}
+        variant="label"
+        className={`font-bold ${active ? "text-white" : "text-muted"}`}
       >
         {label}
       </Text>
@@ -822,7 +1025,8 @@ function ModeButton({
       className={`h-11 flex-1 items-center justify-center rounded-[20px] ${active ? "bg-brand-600" : "bg-transparent"}`}
     >
       <Text
-        variant="label" className={`font-bold ${active ? "text-white" : "text-muted"}`}
+        variant="label"
+        className={`font-bold ${active ? "text-white" : "text-muted"}`}
       >
         {label}
       </Text>
@@ -838,7 +1042,9 @@ function MessageInput({
 }) {
   return (
     <View className="gap-2">
-      <Text variant="label" className="font-semibold text-ink">Nội dung</Text>
+      <Text variant="label" className="font-semibold text-ink">
+        Nội dung
+      </Text>
       <TextInput
         multiline
         textAlignVertical="top"
@@ -846,44 +1052,57 @@ function MessageInput({
         onChangeText={onChange}
         placeholder="Nhập nội dung rõ ràng..."
         placeholderTextColor={colors.subtle}
-        variant="body" className="min-h-36 rounded-[28px] bg-white p-4 text-ink shadow-sm"
+        variant="body"
+        className="min-h-36 rounded-[28px] bg-white p-4 text-ink shadow-sm"
       />
     </View>
   );
 }
 function AttendanceCard({ item }: { item: AttendanceRecord }) {
   const present = item.status === "PRESENT";
+  const absent = item.status === "ABSENT";
   return (
-    <AppCard className="mb-3 flex-row items-center p-4">
+    <AppCard className="mb-3 flex-row items-center gap-4 p-4">
       <View
-        className={`size-11 items-center justify-center rounded-full ${present ? "bg-emerald-50" : item.status === "ABSENT" ? "bg-red-50" : "bg-amber-50"}`}
+        className={`size-12 items-center justify-center rounded-2xl ${present ? "bg-emerald-500" : absent ? "bg-red-500" : "bg-amber-500"}`}
       >
         <Icon
-          name={present ? "check" : item.status === "ABSENT" ? "x" : "clock"}
-          size={20}
-          color={
-            present
-              ? "#047857"
-              : item.status === "ABSENT"
-                ? "#be123c"
-                : "#a16207"
-          }
+          name={present ? "check" : absent ? "x" : "clock"}
+          size={24}
+          color="#ffffff"
         />
       </View>
-      <View className="ml-3 flex-1">
-        <Text variant="caption" className="mb-1 font-semibold text-muted">Điểm danh</Text>
-        <Text variant="body" className="font-bold text-ink">
+      <View className="min-w-0 flex-1">
+        <Text
+          variant="body"
+          className="font-extrabold text-ink"
+          numberOfLines={1}
+        >
           {item.studentName || item.subject?.name || "Điểm danh"}
         </Text>
-        <Text variant="label" className="font-normal mt-1 text-muted">
-          {attendanceLabels[item.status]} ·{" "}
-          {new Date(item.sessionDate).toLocaleDateString("vi-VN", {
-            timeZone: "UTC",
-          })}
-          {item.startTime ? ` · ${item.startTime}` : ""}
-        </Text>
+        <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
+          <View
+            className={`rounded-lg px-2.5 py-1 ${present ? "bg-emerald-50" : absent ? "bg-red-50" : "bg-amber-50"}`}
+          >
+            <Text
+              variant="caption"
+              className={`font-bold ${present ? "text-emerald-700" : absent ? "text-red-700" : "text-amber-700"}`}
+            >
+              {attendanceLabels[item.status]}
+            </Text>
+          </View>
+          <Text variant="label" className="font-normal text-muted">
+            Điểm danh ·{" "}
+            {new Date(item.sessionDate).toLocaleDateString("vi-VN", {
+              timeZone: "UTC",
+            })}
+            {item.startTime ? ` · ${item.startTime}` : ""}
+          </Text>
+        </View>
         {item.note ? (
-          <Text variant="caption" className="mt-1 text-muted">{item.note}</Text>
+          <Text variant="label" className="mt-1.5 font-normal text-muted">
+            {item.note}
+          </Text>
         ) : null}
       </View>
     </AppCard>
@@ -896,23 +1115,64 @@ function NotificationCard({
   item: PortalNotification;
   onRead?: () => void;
 }) {
+  const unread = !item.readAt;
+  const kind = notificationKind(item.title);
+  const at = new Date(item.createdAt);
   return (
-    <Pressable onPress={onRead} disabled={!onRead}>
-      <AppCard className={`mb-3 p-4 ${item.readAt ? "opacity-70" : ""}`}>
-        <View className="flex-row items-center">
-          <View
-            className={`size-2 rounded-full ${item.readAt ? "bg-slate-300" : "bg-brand-500"}`}
+    <Pressable
+      onPress={onRead}
+      disabled={!onRead}
+      accessibilityRole="button"
+      accessibilityLabel={`${unread ? "Chưa đọc: " : ""}${item.title}`}
+    >
+      <AppCard
+        className={`mb-3 flex-row gap-4 p-4 ${unread ? "" : "bg-slate-50"}`}
+      >
+        <View
+          className={`size-12 items-center justify-center rounded-2xl ${unread ? kind.tone : "bg-slate-200"}`}
+        >
+          <Icon
+            name={kind.icon}
+            size={22}
+            color={unread ? "#ffffff" : colors.muted}
           />
-          <Text variant="body" className="ml-2 flex-1 font-extrabold text-ink">
-            {item.title}
+        </View>
+        <View className="min-w-0 flex-1">
+          <View className="flex-row items-start gap-2">
+            <Text
+              variant="body"
+              numberOfLines={2}
+              className={`flex-1 ${unread ? "font-extrabold text-ink" : "font-semibold text-muted"}`}
+            >
+              {item.title}
+            </Text>
+            {unread ? (
+              <View className="mt-2 size-2.5 rounded-full bg-red-500" />
+            ) : null}
+          </View>
+          {item.message ? (
+            <Text
+              variant="label"
+              numberOfLines={3}
+              className="mt-1 font-normal text-muted"
+            >
+              {readableMessage(item.message)}
+            </Text>
+          ) : null}
+          <Text variant="caption" className="mt-2 font-semibold text-subtle">
+            {[
+              item.senderName,
+              Number.isNaN(at.getTime())
+                ? null
+                : at.toLocaleTimeString("vi-VN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </Text>
         </View>
-        <Text variant="body" className="mt-2 text-muted">
-          {item.message}
-        </Text>
-        <Text variant="label" className="mt-2 font-semibold text-brand-700">
-          {item.senderName} · {new Date(item.createdAt).toLocaleString("vi-VN")}
-        </Text>
       </AppCard>
     </Pressable>
   );
