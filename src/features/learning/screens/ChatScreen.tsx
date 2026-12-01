@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import * as DocumentPicker from "expo-document-picker";
-import { io, type Socket } from "socket.io-client";
+import { createGoChatSocket, type ChatSocket } from "@/lib/go-chat-socket";
 import {
   AppText as Text,
   AppTextInput as TextInput,
@@ -80,7 +80,7 @@ export function ChatScreen({
   const [hasOlder, setHasOlder] = useState(true);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<ChatSocket | null>(null);
   const classRef = useRef(selectedClassId);
   classRef.current = selectedClassId;
   const action = useAsyncAction();
@@ -126,10 +126,7 @@ export function ChatScreen({
   useEffect(() => {
     if (!accessToken || !selectedClassId) return;
     const room = selectedClassId;
-    const socket = io(`${env.socketUrl}/class-chat`, {
-      transports: ["websocket"],
-      auth: { token: accessToken },
-    });
+    const socket = createGoChatSocket(env.apiUrl, accessToken);
     socketRef.current = socket;
     const recover = () => {
       void authApi
@@ -163,19 +160,20 @@ export function ChatScreen({
         );
     });
     socket.on("disconnect", () => setConnected(false));
-    socket.on("connect_error", (error: Error) => {
+    socket.on<Error>("connect_error", (error) => {
       setConnected(false);
       setConnectionError(`Không thể kết nối chat: ${error.message}`);
       recover();
     });
-    socket.on("chat:error", (error: { code?: string; message?: string }) => {
+    socket.on<{ code?: string; message?: string }>("chat:error", (error) => {
       setConnectionError(error.message ?? "Kết nối chat bị gián đoạn.");
       if (error.code === "AUTH_REQUIRED") recover();
     });
-    socket.on("class:message", (message: ChatMessage) => {
+    socket.on<ChatMessage>("class:message", (message) => {
       if (message.classId === classRef.current)
         setMessages((current) => mergeChatMessages(current, [message]));
     });
+    socket.connect();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         socket.connect();
@@ -257,7 +255,7 @@ export function ChatScreen({
         }
         socket
           .timeout(15_000)
-          .emit("class:message", payload, (error: Error | null, result: Ack) =>
+          .emit<Ack>("class:message", payload, (error, result) =>
             error
               ? reject(
                   new Error(
