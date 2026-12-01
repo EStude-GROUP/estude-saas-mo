@@ -43,13 +43,8 @@ export function schoolPalette(school?: School | null) {
       ),
     ]),
   );
-  const linear = base.map((channel) => {
-    const value = channel / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance =
-    0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-  const onPrimary = 1.05 / (luminance + 0.05) >= 4.5 ? "#ffffff" : "#12233f";
+  // Product decision: text on the school's primary color is always white.
+  const onPrimary = "#ffffff";
   const canvas = school
     ? hexColor(
         base.map((channel) => Math.round(channel + (255 - channel) * 0.97)),

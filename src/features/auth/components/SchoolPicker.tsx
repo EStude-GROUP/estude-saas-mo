@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { useSchoolTheme } from "@/components/brand/SchoolTheme";
 import { AppButton } from "@/components/ui/AppButton";
@@ -25,7 +31,25 @@ function schoolInitials(name: string) {
   );
 }
 
-function SchoolAvatar({ name }: { name: string }) {
+/** School logo when the portal serves one; initials otherwise. */
+function SchoolAvatar({ school }: { school: School }) {
+  const { name } = school;
+  const logoUrl = school.branding?.logoUrl || school.logoUrl;
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+
+  if (logoUrl && logoUrl !== failedLogo)
+    return (
+      <View className="size-10 items-center justify-center overflow-hidden rounded-xl border border-line bg-white">
+        <Image
+          accessibilityLabel={`Logo ${name}`}
+          source={{ uri: logoUrl }}
+          style={{ width: 36, height: 36 }}
+          resizeMode="contain"
+          onError={() => setFailedLogo(logoUrl)}
+        />
+      </View>
+    );
+
   return (
     <View className="size-10 items-center justify-center rounded-xl bg-brand-100">
       <Text variant="label" className="font-bold text-brand-700">
@@ -137,7 +161,7 @@ export function SchoolPicker({
         className={`min-h-14 flex-row items-center gap-3 rounded-2xl border-2 px-3 py-3 ${open ? "border-brand-600 bg-white" : "border-transparent bg-slate-50"}`}
       >
         {value ? (
-          <SchoolAvatar name={value.name} />
+          <SchoolAvatar key={value.id} school={value} />
         ) : (
           <View className="size-10 items-center justify-center rounded-xl bg-white">
             <Icon name="home" size={18} color={colors.muted} />
@@ -224,7 +248,7 @@ export function SchoolPicker({
                       }}
                       className={`min-h-14 flex-row items-center gap-3 border-t border-line px-3 py-2.5 ${chosen ? "bg-brand-50" : "bg-white active:bg-slate-50"}`}
                     >
-                      <SchoolAvatar name={school.name} />
+                      <SchoolAvatar school={school} />
                       <View className="flex-1">
                         <Text
                           variant="body"
