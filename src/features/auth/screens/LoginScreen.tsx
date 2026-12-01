@@ -2,6 +2,7 @@ import { PasswordRecoveryScreen } from "./PasswordRecoveryScreen";
 import { useEffect, useState } from "react";
 import {
   BackHandler,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -48,8 +49,11 @@ export function LoginScreen() {
   const [accountName, setAccountName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [failedCover, setFailedCover] = useState<string | null>(null);
   const shownSchool = pendingSchool ?? school;
   const ready = Boolean(school) && !pendingSchool;
+  const coverUrl = school?.branding?.coverUrl;
+  const showCover = Boolean(coverUrl) && coverUrl !== failedCover;
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -121,14 +125,33 @@ export function LoginScreen() {
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
         >
           <View className="min-h-[280px] flex-1 overflow-hidden rounded-b-[36px] bg-brand-700 px-5 pb-20 pt-6">
-            <View
-              pointerEvents="none"
-              className="absolute -right-16 -top-16 size-56 rounded-full bg-brand-500"
-            />
-            <View
-              pointerEvents="none"
-              className="absolute -left-10 bottom-4 size-32 rounded-full bg-brand-600"
-            />
+            {showCover && coverUrl ? (
+              <>
+                <Image
+                  source={{ uri: coverUrl }}
+                  accessible={false}
+                  resizeMode="cover"
+                  onError={() => setFailedCover(coverUrl)}
+                  style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+                />
+                {/* Tint keeps the white heading readable over any photo. */}
+                <View
+                  pointerEvents="none"
+                  className="absolute inset-0 bg-brand-900/55"
+                />
+              </>
+            ) : (
+              <>
+                <View
+                  pointerEvents="none"
+                  className="absolute -right-16 -top-16 size-56 rounded-full bg-brand-500"
+                />
+                <View
+                  pointerEvents="none"
+                  className="absolute -left-10 bottom-4 size-32 rounded-full bg-brand-600"
+                />
+              </>
+            )}
             <View className="mx-auto w-full max-w-xl flex-1">
               <View className="flex-row items-center justify-between gap-3">
                 <BrandLogo inverse />

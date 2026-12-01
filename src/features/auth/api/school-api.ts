@@ -137,6 +137,9 @@ export const schoolApi = {
         logoUrl: tenant.branding?.logoUrl?.startsWith("/api/v1/tenant/logo?")
           ? `${portalUrl}${tenant.branding.logoUrl}`
           : null,
+        coverUrl: tenant.branding?.coverUrl?.startsWith("/api/v1/tenant/cover?")
+          ? `${portalUrl}${tenant.branding.coverUrl}`
+          : null,
       },
     };
   },

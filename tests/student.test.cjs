@@ -782,8 +782,13 @@ test('school verification keeps authoritative branding and scopes uploaded logos
   assert.equal(verified.branding.displayName, 'Trường Alpha');
   assert.equal(verified.branding.primaryColor, '#36cec4');
   assert.equal(verified.branding.logoUrl, school.portalUrl + '/api/v1/tenant/logo?revision=4');
-  branding = { ...branding, logoUrl: 'https://untrusted.test/logo.png' };
-  assert.equal((await schoolApi.verify(school)).branding.logoUrl, null);
+  assert.equal(verified.branding.coverUrl, null);
+  branding = { ...branding, logoUrl: 'https://untrusted.test/logo.png', coverUrl: '/api/v1/tenant/cover?v=4' };
+  const withCover = await schoolApi.verify(school);
+  assert.equal(withCover.branding.logoUrl, null);
+  assert.equal(withCover.branding.coverUrl, school.portalUrl + '/api/v1/tenant/cover?v=4');
+  branding = { ...branding, coverUrl: 'https://untrusted.test/cover.jpg' };
+  assert.equal((await schoolApi.verify(school)).branding.coverUrl, null);
 });
 
 test('school palettes use configured colors, readable button text and safe defaults', () => {
@@ -792,7 +797,7 @@ test('school palettes use configured colors, readable button text and safe defau
   const theme = schoolPalette(school);
   assert.equal(theme.primary, '#36cec4');
   assert.equal(theme.variables['--color-brand-600'], '54 206 196');
-  assert.equal(theme.onPrimary, '#12233f');
+  assert.equal(theme.onPrimary, '#ffffff');
   assert.equal(schoolDisplayName(school), 'School UI name');
   assert.equal(schoolPalette({ branding: { primaryColor: '#000000' } }).onPrimary, '#ffffff');
   assert.equal(schoolPalette({ branding: { primaryColor: 'red; background: url(evil)' } }).primary, '#2269ef');

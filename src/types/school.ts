@@ -7,6 +7,8 @@ export interface School {
   branding?: {
     displayName: string;
     logoUrl: string | null;
+    /** Optional header photo; absent on schools saved before covers existed. */
+    coverUrl?: string | null;
     primaryColor: string;
     revision: number;
   };
