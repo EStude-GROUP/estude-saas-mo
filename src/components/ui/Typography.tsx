@@ -37,15 +37,50 @@ function resolveTypography(className?: string) {
   };
 }
 
-export function AppText({ className, style, ...props }: TextProps & { className?: string }) {
-  const typography = resolveTypography(className);
+/**
+ * Shared type scale. Pick by role, not by size:
+ * - display: hero titles (sign-in, password recovery)
+ * - title: screen titles
+ * - heading: section and card titles
+ * - lead: prominent body text, large inputs/buttons, hero subtitles
+ * - body: default reading text
+ * - label: form labels, text links, notices
+ * - caption: meta text, hints, badges
+ * A font-* class in className still overrides the variant weight.
+ */
+export const textVariants = {
+  display: { size: "text-[30px]", leading: "leading-10 tracking-tight", font: "font-extrabold" },
+  title: { size: "text-2xl", leading: "leading-8", font: "font-extrabold" },
+  heading: { size: "text-lg", leading: "leading-7", font: "font-bold" },
+  lead: { size: "text-[17px]", leading: "leading-[26px]", font: "font-normal" },
+  body: { size: "text-base", leading: "leading-6", font: "font-normal" },
+  label: { size: "text-[15px]", leading: "leading-[22px]", font: "font-semibold" },
+  caption: { size: "text-[13px]", leading: "leading-5", font: "font-normal" },
+} as const;
+
+export type TextVariant = keyof typeof textVariants;
+
+function withVariant(variant: TextVariant | undefined, className: string | undefined, includeLeading: boolean) {
+  if (!variant) return className;
+  const { size, leading, font } = textVariants[variant];
+  return [size, includeLeading ? leading : "", font, className ?? ""].join(" ");
+}
+
+export function AppText({
+  variant,
+  className,
+  style,
+  ...props
+}: TextProps & { className?: string; variant?: TextVariant }) {
+  const typography = resolveTypography(withVariant(variant, className, true));
   return <NativeText {...props} className={typography.className} style={[{ fontFamily: typography.fontFamily }, style]} />;
 }
 
-export const AppTextInput = forwardRef<NativeTextInput, TextInputProps & { className?: string }>(function AppTextInput(
-  { className, style, ...props },
-  ref,
-) {
-  const typography = resolveTypography(className);
+export const AppTextInput = forwardRef<
+  NativeTextInput,
+  TextInputProps & { className?: string; variant?: TextVariant }
+>(function AppTextInput({ variant, className, style, ...props }, ref) {
+  // Line height on Android inputs shifts the caret, so inputs take size and weight only.
+  const typography = resolveTypography(withVariant(variant, className, false));
   return <NativeTextInput ref={ref} {...props} className={typography.className} style={[{ fontFamily: typography.fontFamily }, style]} />;
 });

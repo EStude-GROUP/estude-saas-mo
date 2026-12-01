@@ -1,6 +1,6 @@
 import { forwardRef, useState } from "react";
 import { Pressable, TextInput as NativeTextInput, View, type TextInputProps } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon, type IconName } from "@/components/ui/Icon";
 
 import { colors } from "@/theme/colors";
 import { AppText as Text, AppTextInput as TextInput } from "@/components/ui/Typography";
@@ -8,11 +8,13 @@ import { AppText as Text, AppTextInput as TextInput } from "@/components/ui/Typo
 interface AppTextFieldProps extends TextInputProps {
   label: string;
   error?: string;
-  icon?: keyof typeof Feather.glyphMap;
+  icon?: IconName;
+  /** "lg" enlarges label and input text, e.g. on the sign-in screen. */
+  size?: "md" | "lg";
 }
 
 export const AppTextField = forwardRef<NativeTextInput, AppTextFieldProps>(function AppTextField(
-  { label, error, icon, secureTextEntry, className = "", ...props },
+  { label, error, icon, secureTextEntry, size = "md", className = "", ...props },
   ref,
 ) {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -20,16 +22,17 @@ export const AppTextField = forwardRef<NativeTextInput, AppTextFieldProps>(funct
 
   return (
     <View className="gap-2">
-      <Text className="text-sm font-semibold text-ink">{label}</Text>
+      <Text variant="label" className="text-ink">{label}</Text>
       <View
         className={`h-14 flex-row items-center rounded-2xl border bg-white px-4 shadow-sm ${error ? "border-red-300" : "border-line"}`}
       >
-        {icon ? <Feather name={icon} size={20} color={colors.muted} /> : null}
+        {icon ? <Icon name={icon} size={20} color={colors.muted} /> : null}
         <TextInput
           ref={ref}
           placeholderTextColor={colors.subtle}
           secureTextEntry={isPasswordField && !isPasswordVisible}
-          className={`flex-1 px-3 text-base text-ink ${className}`}
+          variant={size === "lg" ? "lead" : "body"}
+          className={`min-w-0 flex-1 px-3 text-ink ${className}`}
           {...props}
         />
         {isPasswordField ? (
@@ -39,11 +42,11 @@ export const AppTextField = forwardRef<NativeTextInput, AppTextFieldProps>(funct
             hitSlop={8}
             onPress={() => setIsPasswordVisible((visible) => !visible)}
           >
-            <Feather name={isPasswordVisible ? "eye-off" : "eye"} size={20} color={colors.muted} />
+            <Icon name={isPasswordVisible ? "eye-off" : "eye"} size={20} color={colors.muted} />
           </Pressable>
         ) : null}
       </View>
-      {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+      {error ? <Text variant="label" className="font-normal text-red-600">{error}</Text> : null}
     </View>
   );
 });

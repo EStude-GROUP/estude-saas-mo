@@ -11,10 +11,17 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AlertDialogHost } from "@/components/ui/AlertDialogHost";
+import { ToastHost } from "@/components/ui/ToastHost";
 import { AppNavigator } from "@/navigation/AppNavigator";
 import { StudentAccessProvider } from "@/features/student/components/StudentAccess";
-import { AuthProvider } from "@/features/auth/context/AuthContext";
+import { AuthProvider, useAuth } from "@/features/auth/context/AuthContext";
+import { SchoolTheme } from "@/components/brand/SchoolTheme";
 import { StudentNotificationsProvider } from "@/features/engagement/context/StudentNotifications";
+
+function SchoolAppearance({ children }: { children: React.ReactNode }) {
+  const { school } = useAuth();
+  return <SchoolTheme school={school}>{children}</SchoolTheme>;
+}
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -31,14 +38,17 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="dark" />
-        <StudentAccessProvider>
-          <StudentNotificationsProvider>
-            <AppNavigator />
-          </StudentNotificationsProvider>
-        </StudentAccessProvider>
+        <SchoolAppearance>
+          <StatusBar style="dark" />
+          <StudentAccessProvider>
+            <StudentNotificationsProvider>
+              <AppNavigator />
+            </StudentNotificationsProvider>
+          </StudentAccessProvider>
+          <ToastHost />
+          <AlertDialogHost />
+        </SchoolAppearance>
       </AuthProvider>
-      <AlertDialogHost />
     </SafeAreaProvider>
   );
 }

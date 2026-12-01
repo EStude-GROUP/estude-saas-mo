@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/layout/Screen";
 import { AppCard } from "@/components/ui/AppCard";
 import { ScreenState } from "@/components/ui/ScreenState";
@@ -58,16 +58,16 @@ export function StudyCoachMasteryScreen({
         onPress={onBack}
         className="min-h-11 flex-row items-center"
       >
-        <Feather name="arrow-left" size={18} color={colors.muted} />
-        <Text className="ml-2 font-bold text-muted">Study Coach</Text>
+        <Icon name="arrow-left" size={18} color={colors.muted} />
+        <Text variant="label" className="ml-2 font-bold text-muted">Study Coach</Text>
       </Pressable>
-      <Text className="mt-4 text-xs font-bold uppercase tracking-widest text-brand-700">
+      <Text variant="caption" className="mt-4 font-bold uppercase tracking-widest text-brand-700">
         Tiến trình học tập
       </Text>
-      <Text className="mt-1 text-3xl font-extrabold text-ink">
+      <Text variant="display" className="mt-1 font-extrabold text-ink">
         Năng lực học tập
       </Text>
-      <Text className="mt-2 text-base leading-6 text-muted">
+      <Text variant="body" className="mt-2 text-muted">
         Theo dõi khái niệm đã nắm vững và chọn nội dung cần luyện tiếp.
       </Text>
       <View
@@ -84,7 +84,7 @@ export function StudyCoachMasteryScreen({
             className={`min-h-11 justify-center rounded-full px-4 ${filter === item ? "bg-brand-600" : "bg-white"}`}
           >
             <Text
-              className={`text-sm font-bold ${filter === item ? "text-white" : "text-muted"}`}
+              variant="label" className={`font-bold ${filter === item ? "text-white" : "text-muted"}`}
             >
               {item === "ALL" ? "Tất cả" : masteryLabels[item]}
             </Text>
@@ -110,20 +110,20 @@ export function StudyCoachMasteryScreen({
             >
               <View className="flex-row items-start justify-between gap-3">
                 <View className="flex-1">
-                  <Text className="text-base font-extrabold text-ink">
+                  <Text variant="body" className="font-extrabold text-ink">
                     {item.conceptName}
                   </Text>
-                  <Text className="mt-1 text-xs text-subtle">
+                  <Text variant="caption" className="mt-1 text-subtle">
                     {item.evidenceCount} bằng chứng
                   </Text>
                 </View>
-                <Text className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+                <Text variant="caption" className="rounded-full bg-brand-50 px-3 py-1 font-bold text-brand-700">
                   {masteryLabels[item.state]}
                 </Text>
               </View>
               <View className="mt-4 flex-row items-center justify-between rounded-2xl bg-slate-50 p-3">
-                <Text className="text-sm text-muted">Luyện tiếp theo</Text>
-                <Text className="text-sm font-extrabold text-ink">
+                <Text variant="label" className="font-normal text-muted">Luyện tiếp theo</Text>
+                <Text variant="label" className="font-extrabold text-ink">
                   {difficultyLabels[item.targetDifficulty]}
                 </Text>
               </View>

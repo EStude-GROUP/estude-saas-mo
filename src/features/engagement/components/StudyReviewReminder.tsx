@@ -38,10 +38,10 @@ export function StudyReviewReminder({
     >
       <View className="flex-1 justify-center bg-black/30 px-6">
         <AppCard className="gap-4 p-6">
-          <Text className="text-xl font-extrabold text-ink">{item?.title}</Text>
-          <Text className="text-sm leading-6 text-muted">{item?.message}</Text>
+          <Text variant="heading" className="font-extrabold text-ink">{item?.title}</Text>
+          <Text variant="label" className="font-normal text-muted">{item?.message}</Text>
           {action.error ? (
-            <Text accessibilityRole="alert" className="text-sm text-red-700">
+            <Text accessibilityRole="alert" variant="label" className="font-normal text-red-700">
               {action.error}
             </Text>
           ) : null}

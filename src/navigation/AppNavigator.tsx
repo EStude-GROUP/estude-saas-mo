@@ -1,20 +1,22 @@
 import { AssignmentsScreen } from "@/features/learning/screens/AssignmentsScreen";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  Animated,
   BackHandler,
-  LayoutAnimation,
   Modal,
   Pressable,
   ScrollView,
   View,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
-import { BrainCircuit, ListChecks } from "lucide-react-native";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SplashScreen } from "@/features/auth/screens/SplashScreen";
 import { FirstLoginSetupModal } from "@/features/auth/screens/FirstLoginSetupModal";
 import { LoginScreen } from "@/features/auth/screens/LoginScreen";
+import { Screen } from "@/components/layout/Screen";
+import { ScreenState } from "@/components/ui/ScreenState";
+import { AppButton } from "@/components/ui/AppButton";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { HomeScreen } from "@/features/home/screens/HomeScreen";
 import { ChatScreen } from "@/features/learning/screens/ChatScreen";
@@ -37,6 +39,7 @@ import { StudyCoachMaterialDetailScreen } from "@/features/study-coach/screens/S
 import { StudyCoachKnowledgeMapScreen } from "@/features/study-coach/screens/StudyCoachKnowledgeMapScreen";
 import { colors } from "@/theme/colors";
 import { AppText as Text } from "@/components/ui/Typography";
+import { useSchoolTheme } from "@/components/brand/SchoolTheme";
 import { StudentAccess } from "@/features/student/components/StudentAccess";
 import { StudentWorkspace } from "./StudentWorkspace";
 import type { StudentNavigate, StudentRoute } from "./student-routes";
@@ -74,12 +77,18 @@ const studentOnlyTabs = new Set<TabName>([
   "mastery",
   "insights",
 ]);
-type NavigationIconName = keyof typeof Feather.glyphMap | "brain-circuit" | "list-checks";
+type NavigationIconName = IconName;
 
-function NavigationIcon({ name, size, color }: { name: NavigationIconName; size: number; color: string }) {
-  if (name === "brain-circuit") return <BrainCircuit size={size} color={color} strokeWidth={2} />;
-  if (name === "list-checks") return <ListChecks size={size} color={color} strokeWidth={2} />;
-  return <Feather name={name} size={size} color={color} />;
+function NavigationIcon({
+  name,
+  size,
+  color,
+}: {
+  name: NavigationIconName;
+  size: number;
+  color: string;
+}) {
+  return <Icon name={name} size={size} color={color} />;
 }
 
 const tabs: Array<{
@@ -95,13 +104,20 @@ const tabs: Array<{
 ];
 
 export function AppNavigator() {
-  const { user, isRestoring } = useAuth();
+  const {
+    user,
+    school,
+    isRestoring,
+    restoreError,
+    retryRestore,
+    changeSchool,
+  } = useAuth();
   const [activeTab, setActiveTab] = useState<TabName>("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [examMode, setExamMode] = useState(false);
-  const [profilePanel, setProfilePanel] = useState<"profile" | "password" | "edit" | "sessions" | null>(
-    null,
-  );
+  const [profilePanel, setProfilePanel] = useState<
+    "profile" | "password" | "edit" | "sessions" | null
+  >(null);
   const [studentRoutes, setStudentRoutes] = useState<StudentRoute[]>([]);
   const [chatClassId, setChatClassId] = useState<string | undefined>();
   const route = studentRoutes[studentRoutes.length - 1];
@@ -179,7 +195,22 @@ export function AppNavigator() {
   }, [examMode, profilePanel, menuOpen, studentRoutes.length, activeTab]);
 
   if (isRestoring) return <SplashScreen />;
-  if (!user) return <LoginScreen />;
+  if (restoreError)
+    return (
+      <Screen>
+        <ScreenState
+          title="Chưa kết nối được với trường"
+          message={restoreError}
+          onRetry={retryRestore}
+        />
+        <AppButton
+          label="Chọn trường khác"
+          variant="ghost"
+          onPress={() => void changeSchool()}
+        />
+      </Screen>
+    );
+  if (!school || !user) return <LoginScreen />;
   if (user.requiresFirstLoginSetup) return <FirstLoginSetupModal />;
 
   const openMenu = () => setMenuOpen(true);
@@ -205,7 +236,9 @@ export function AppNavigator() {
         }
         onNavigate={navigateStudent}
       />
-      <StudentAccess screen={profilePanel ? "profile" : route?.screen ?? displayedTab}>
+      <StudentAccess
+        screen={profilePanel ? "profile" : (route?.screen ?? displayedTab)}
+      >
         {profilePanel === "profile" ? (
           <ProfileScreen
             onBack={() => setProfilePanel(null)}
@@ -394,6 +427,8 @@ export function AppNavigator() {
   );
 }
 
+const TAB_PILL_WIDTH = 60;
+
 function BottomTabBar({
   activeTab,
   role,
@@ -404,101 +439,285 @@ function BottomTabBar({
   onChange: (tab: TabName) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const visibleTabs = tabs.filter(
+    (tab) => !studentOnlyTabs.has(tab.id) || role === "STUDENT",
+  );
+  const activeIndex = visibleTabs.findIndex((tab) => tab.id === activeTab);
+  const [rowWidth, setRowWidth] = useState(0);
+  const tabWidth = rowWidth / Math.max(1, visibleTabs.length);
+  const position = useRef(new Animated.Value(Math.max(0, activeIndex))).current;
+  const presence = useRef(new Animated.Value(activeIndex >= 0 ? 1 : 0)).current;
+
+  useEffect(() => {
+    if (activeIndex >= 0)
+      Animated.spring(position, {
+        toValue: activeIndex,
+        useNativeDriver: true,
+        damping: 16,
+        stiffness: 180,
+        mass: 0.8,
+      }).start();
+    Animated.timing(presence, {
+      toValue: activeIndex >= 0 ? 1 : 0,
+      duration: 160,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, position, presence]);
+
+  const indicatorX = position.interpolate({
+    inputRange: [0, Math.max(1, visibleTabs.length - 1)],
+    outputRange: [
+      (tabWidth - TAB_PILL_WIDTH) / 2,
+      (tabWidth - TAB_PILL_WIDTH) / 2 +
+        tabWidth * Math.max(1, visibleTabs.length - 1),
+    ],
+  });
+
   return (
     <View
-      className="absolute bottom-0 left-0 right-0 px-2"
-      pointerEvents="box-none"
-      style={{ paddingBottom: Math.max(insets.bottom, 12) }}
+      className="absolute bottom-0 left-0 right-0 rounded-t-[28px] border-t border-line bg-white"
+      style={{
+        paddingBottom: Math.max(insets.bottom, 8),
+        shadowColor: "#0f172a",
+        shadowOffset: { width: 0, height: -6 },
+        shadowOpacity: 0.08,
+        shadowRadius: 18,
+        elevation: 18,
+      }}
     >
-      <View className="flex-row justify-between gap-1 rounded-[28px] bg-white px-2 py-2 shadow-lg">
-        {tabs
-          .filter((tab) => !studentOnlyTabs.has(tab.id) || role === "STUDENT")
-          .map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <Pressable
-                key={tab.id}
-                accessibilityRole="tab"
-                accessibilityLabel={tab.label}
-                accessibilityState={{ selected: active }}
-                onPress={() => {
-                  LayoutAnimation.configureNext({
-                    duration: 160,
-                    update: { type: LayoutAnimation.Types.easeInEaseOut },
-                    create: {
-                      type: LayoutAnimation.Types.easeInEaseOut,
-                      property: LayoutAnimation.Properties.opacity,
-                    },
-                    delete: {
-                      type: LayoutAnimation.Types.easeInEaseOut,
-                      property: LayoutAnimation.Properties.opacity,
-                    },
-                  });
-                  onChange(tab.id);
-                }}
-                style={active ? { flex: 1, minWidth: 0, maxWidth: 144 } : { width: 36 }}
-                className={`h-12 flex-row items-center justify-center rounded-full ${active ? "bg-brand-600 px-2" : ""}`}
-              >
-                <NavigationIcon
-                  name={tab.icon}
-                  size={20}
-                  color={active ? colors.white : colors.subtle}
-                />
-                {active ? (
-                  <Text numberOfLines={1} className="ml-1.5 shrink text-xs font-bold text-white">
-                    {tab.label}
-                  </Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
+      <View
+        className="mx-auto w-full max-w-3xl flex-row px-2 pt-2.5"
+        onLayout={(event) => setRowWidth(event.nativeEvent.layout.width - 16)}
+      >
+        {rowWidth > 0 ? (
+          <>
+            {/* Brand bar on the top edge and a tinted pill, sliding together. */}
+            <Animated.View
+              pointerEvents="none"
+              className="bg-brand-600"
+              style={{
+                position: "absolute",
+                top: -1,
+                left: 8,
+                width: TAB_PILL_WIDTH,
+                height: 3,
+                borderBottomLeftRadius: 3,
+                borderBottomRightRadius: 3,
+                opacity: presence,
+                transform: [{ translateX: indicatorX }, { scaleX: 0.55 }],
+              }}
+            />
+            <Animated.View
+              pointerEvents="none"
+              className="bg-brand-100"
+              style={{
+                position: "absolute",
+                top: 10,
+                left: 8,
+                width: TAB_PILL_WIDTH,
+                height: 34,
+                borderRadius: 17,
+                opacity: presence,
+                transform: [{ translateX: indicatorX }],
+              }}
+            />
+          </>
+        ) : null}
+        {visibleTabs.map((tab) => (
+          <TabButton
+            key={tab.id}
+            label={tab.label}
+            icon={tab.icon}
+            active={activeTab === tab.id}
+            onPress={() => onChange(tab.id)}
+          />
+        ))}
       </View>
     </View>
   );
 }
 
-const menuByRole: Record<
-  UserRole,
-  Array<{ icon: NavigationIconName; label: string; target: TabName }>
-> = {
+function TabButton({
+  label,
+  icon,
+  active,
+  onPress,
+}: {
+  label: string;
+  icon: NavigationIconName;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { primary } = useSchoolTheme();
+  const scale = useRef(new Animated.Value(1)).current;
+  const lift = useRef(new Animated.Value(active ? 1 : 0)).current;
+  const wasActive = useRef(active);
+
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      // Small "pop" when a tab becomes active.
+      scale.setValue(0.82);
+      Animated.spring(scale, {
+        toValue: 1,
+        useNativeDriver: true,
+        damping: 9,
+        stiffness: 260,
+      }).start();
+    }
+    Animated.timing(lift, {
+      toValue: active ? 1 : 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start();
+    wasActive.current = active;
+  }, [active, lift, scale]);
+
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      onPressIn={() =>
+        Animated.spring(scale, {
+          toValue: 0.9,
+          useNativeDriver: true,
+          speed: 40,
+          bounciness: 0,
+        }).start()
+      }
+      onPressOut={() =>
+        Animated.spring(scale, {
+          toValue: 1,
+          useNativeDriver: true,
+          damping: 10,
+          stiffness: 260,
+        }).start()
+      }
+      className="min-w-0 flex-1 items-center pb-1"
+    >
+      <Animated.View
+        className="h-[34px] w-[60px] items-center justify-center"
+        style={{
+          transform: [
+            { scale },
+            {
+              translateY: lift.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, -1],
+              }),
+            },
+          ],
+        }}
+      >
+        <NavigationIcon
+          name={icon}
+          size={22}
+          color={active ? primary : colors.muted}
+        />
+      </Animated.View>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        variant="caption"
+        className={`mt-1 ${active ? "font-bold text-brand-700" : "font-medium text-muted"}`}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+type MenuItem = { icon: NavigationIconName; label: string; target: TabName };
+type MenuGroup = { title?: string; items: MenuItem[] };
+
+const menuByRole: Record<UserRole, MenuGroup[]> = {
   STUDENT: [
-    { icon: "file-text", label: "Bài tập của tôi", target: "assignments" },
-    { icon: "calendar", label: "Lịch học tập", target: "calendar" },
-    { icon: "brain-circuit", label: "AI Study Coach", target: "study-coach" },
-    { icon: "help-circle", label: "Quiz AI Study Coach", target: "study-quiz" },
-    { icon: "layers", label: "Ôn tập bằng Flashcards", target: "flashcards" },
-    { icon: "message-circle", label: "Trao đổi lớp học", target: "chat" },
-    { icon: "bell", label: "Điểm danh và thông báo", target: "activity" },
-    { icon: "bar-chart-2", label: "Sổ điểm học sinh", target: "grades" },
-    { icon: "list-checks", label: "Lộ trình giáo viên giao", target: "plans" },
-    { icon: "target", label: "Ôn tập bài kiểm tra", target: "review" },
-    { icon: "download", label: "Học liệu đã lưu", target: "courses" },
-    { icon: "shield", label: "Bảo mật tài khoản", target: "profile" },
+    {
+      title: "Học tập",
+      items: [
+        { icon: "file-text", label: "Bài tập của tôi", target: "assignments" },
+        { icon: "calendar", label: "Lịch học tập", target: "calendar" },
+        {
+          icon: "list-checks",
+          label: "Lộ trình giáo viên giao",
+          target: "plans",
+        },
+        { icon: "bar-chart-2", label: "Sổ điểm học sinh", target: "grades" },
+        { icon: "download", label: "Học liệu đã lưu", target: "courses" },
+      ],
+    },
+    {
+      title: "Ôn luyện",
+      items: [
+        {
+          icon: "brain-circuit",
+          label: "AI Study Coach",
+          target: "study-coach",
+        },
+        {
+          icon: "help-circle",
+          label: "Quiz AI Study Coach",
+          target: "study-quiz",
+        },
+        {
+          icon: "layers",
+          label: "Ôn tập bằng Flashcards",
+          target: "flashcards",
+        },
+        { icon: "target", label: "Ôn tập bài kiểm tra", target: "review" },
+      ],
+    },
+    {
+      title: "Lớp học & tài khoản",
+      items: [
+        { icon: "message-circle", label: "Trao đổi lớp học", target: "chat" },
+        { icon: "bell", label: "Điểm danh và thông báo", target: "activity" },
+        { icon: "shield", label: "Bảo mật tài khoản", target: "profile" },
+      ],
+    },
   ],
   TEACHER: [
-    { icon: "message-circle", label: "Trao đổi lớp học", target: "chat" },
     {
-      icon: "check-circle",
-      label: "Điểm danh và gửi thông báo",
-      target: "activity",
+      items: [
+        { icon: "message-circle", label: "Trao đổi lớp học", target: "chat" },
+        {
+          icon: "check-circle",
+          label: "Điểm danh và gửi thông báo",
+          target: "activity",
+        },
+        { icon: "users", label: "Danh sách học sinh", target: "courses" },
+        { icon: "folder", label: "Thư viện học liệu", target: "courses" },
+        { icon: "help-circle", label: "Ngân hàng câu hỏi", target: "exams" },
+        { icon: "sliders", label: "Thiết lập bài thi", target: "profile" },
+      ],
     },
-    { icon: "users", label: "Danh sách học sinh", target: "courses" },
-    { icon: "folder", label: "Thư viện học liệu", target: "courses" },
-    { icon: "help-circle", label: "Ngân hàng câu hỏi", target: "exams" },
-    { icon: "sliders", label: "Thiết lập bài thi", target: "profile" },
   ],
   ADMIN: [
-    { icon: "bell", label: "Thông báo tính năng tự động", target: "activity" },
-    { icon: "users", label: "Người dùng và tài khoản", target: "home" },
-    { icon: "calendar", label: "Dữ liệu năm học", target: "courses" },
-    { icon: "key", label: "Nhóm quyền", target: "profile" },
-    { icon: "settings", label: "Thiết lập hệ thống", target: "profile" },
+    {
+      items: [
+        {
+          icon: "bell",
+          label: "Thông báo tính năng tự động",
+          target: "activity",
+        },
+        { icon: "users", label: "Người dùng và tài khoản", target: "home" },
+        { icon: "calendar", label: "Dữ liệu năm học", target: "courses" },
+        { icon: "key", label: "Nhóm quyền", target: "profile" },
+        { icon: "settings", label: "Thiết lập hệ thống", target: "profile" },
+      ],
+    },
   ],
   PARENT: [
-    { icon: "bell", label: "Thông báo và điểm danh", target: "activity" },
-    { icon: "users", label: "Hồ sơ học sinh", target: "courses" },
-    { icon: "bar-chart-2", label: "Kết quả học tập", target: "exams" },
-    { icon: "shield", label: "Bảo mật tài khoản", target: "profile" },
+    {
+      items: [
+        { icon: "bell", label: "Thông báo và điểm danh", target: "activity" },
+        { icon: "users", label: "Hồ sơ học sinh", target: "courses" },
+        { icon: "bar-chart-2", label: "Kết quả học tập", target: "exams" },
+        { icon: "shield", label: "Bảo mật tài khoản", target: "profile" },
+      ],
+    },
   ],
 };
 
@@ -513,22 +732,34 @@ function MoreMenu({
   onClose: () => void;
   onNavigate: (tab: TabName) => void;
 }) {
+  const insets = useSafeAreaInsets();
+  const { primary } = useSchoolTheme();
   return (
     <Modal
       visible={open}
       transparent
       animationType="slide"
+      statusBarTranslucent
       onRequestClose={onClose}
     >
-      <Pressable onPress={onClose} className="flex-1 justify-end bg-black/20">
-        <Pressable className="rounded-t-[32px] bg-canvas px-6 pb-10 pt-5">
-          <View className="self-center h-1 w-10 rounded-full bg-slate-300" />
-          <View className="mt-6 flex-row items-center justify-between">
-            <View>
-              <Text className="text-xl font-extrabold text-ink">
+      <View className="flex-1 justify-end">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đóng menu"
+          onPress={onClose}
+          className="absolute inset-0 bg-black/40"
+        />
+        <View
+          className="max-h-[85%] rounded-t-[32px] bg-canvas"
+          style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+        >
+          <View className="mt-3 h-1 w-10 self-center rounded-full bg-slate-300" />
+          <View className="mx-auto w-full max-w-3xl flex-row items-center justify-between px-5 pb-2 pt-4">
+            <View className="flex-1">
+              <Text variant="title" className="text-ink">
                 Công cụ khác
               </Text>
-              <Text className="mt-1 text-sm text-muted">
+              <Text variant="caption" className="mt-0.5 text-muted">
                 Được sắp xếp theo vai trò của bạn
               </Text>
             </View>
@@ -536,37 +767,60 @@ function MoreMenu({
               accessibilityRole="button"
               accessibilityLabel="Đóng menu"
               onPress={onClose}
-              className="size-10 items-center justify-center rounded-full bg-white"
+              className="size-10 items-center justify-center rounded-full border border-line bg-white active:bg-slate-50"
             >
-              <Feather name="x" size={19} color={colors.ink} />
+              <Icon name="x" size={19} color={colors.ink} />
             </Pressable>
           </View>
           <ScrollView
-            style={{ maxHeight: 440 }}
-            contentContainerClassName="mt-6 gap-3 pb-8"
             showsVerticalScrollIndicator={false}
+            contentContainerClassName="mx-auto w-full max-w-3xl px-5 pb-4"
           >
-            {menuByRole[role].map((item, index) => (
-              <Pressable
-                key={item.label}
-                accessibilityRole="button"
-                onPress={() => onNavigate(item.target)}
-                className="flex-row items-center gap-4 rounded-3xl bg-white p-4 shadow-sm"
-              >
-                <View
-                  className={`size-10 items-center justify-center rounded-2xl ${["bg-brand-50", "bg-orange-50", "bg-emerald-50", "bg-yellow-50"][index % 4]}`}
-                >
-                  <NavigationIcon name={item.icon} size={18} color={colors.muted} />
+            {menuByRole[role].map((group, groupIndex) => (
+              <View key={group.title ?? groupIndex} className="mt-4">
+                {group.title ? (
+                  <Text
+                    variant="caption"
+                    className="mb-2 ml-1 font-semibold uppercase tracking-wide text-muted"
+                  >
+                    {group.title}
+                  </Text>
+                ) : null}
+                <View className="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+                  {group.items.map((item, index) => (
+                    <Pressable
+                      key={item.label}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.label}
+                      onPress={() => onNavigate(item.target)}
+                      className={`flex-row items-center gap-3 px-4 py-3.5 active:bg-slate-50 ${index ? "border-t border-line" : ""}`}
+                    >
+                      <View className="size-9 items-center justify-center rounded-xl bg-brand-50">
+                        <NavigationIcon
+                          name={item.icon}
+                          size={17}
+                          color={primary}
+                        />
+                      </View>
+                      <Text
+                        variant="body"
+                        className="flex-1 font-semibold text-ink"
+                      >
+                        {item.label}
+                      </Text>
+                      <Icon
+                        name="chevron-right"
+                        size={18}
+                        color={colors.subtle}
+                      />
+                    </Pressable>
+                  ))}
                 </View>
-                <Text className="flex-1 text-sm font-bold text-ink">
-                  {item.label}
-                </Text>
-                <Feather name="chevron-right" size={18} color={colors.subtle} />
-              </Pressable>
+              </View>
             ))}
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

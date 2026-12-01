@@ -1,19 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
+import { Icon } from "@/components/ui/Icon";
 import { AppText as Text } from "@/components/ui/Typography";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppTextField } from "@/components/ui/AppTextField";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { authApi } from "@/features/auth/api/auth-api";
 import { passwordError } from "@/lib/account-validation";
+import { colors } from "@/theme/colors";
+import { useSchoolTheme } from "@/components/brand/SchoolTheme";
 import type { OtpChallenge } from "@/types/auth";
+
+export type AccountSecurityStep = "request" | "verify";
 
 export function AccountSecurityForm({
   firstLogin = false,
   onComplete,
+  onStepChange,
+  size = "md",
+  className = "mt-5",
 }: {
   firstLogin?: boolean;
   onComplete: () => void;
+  /** Reports whether a verification code has been sent. */
+  onStepChange?: (step: AccountSecurityStep) => void;
+  /** "lg" enlarges text, e.g. on the full-screen password recovery. */
+  size?: "md" | "lg";
+  className?: string;
 }) {
   const { user, accessToken } = useAuth();
   const [identity, setIdentity] = useState(
@@ -27,6 +40,10 @@ export function AccountSecurityForm({
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const lock = useRef(false);
+  const theme = useSchoolTheme();
+  useEffect(() => {
+    onStepChange?.(challenge ? "verify" : "request");
+  }, [challenge, onStepChange]);
   useEffect(() => {
     if (!cooldown) return;
     const timer = setTimeout(
@@ -109,14 +126,18 @@ export function AccountSecurityForm({
     }
   }
   return (
-    <View className="mt-5 gap-4">
+    <View className={`gap-4 ${className}`}>
       {error ? (
-        <Text
-          accessibilityRole="alert"
-          className="rounded-xl bg-red-50 p-3 text-sm text-red-700"
-        >
-          {error}
-        </Text>
+        <View className="flex-row gap-3 rounded-2xl bg-red-50 px-4 py-3">
+          <Icon name="alert-circle" size={18} color={colors.danger} />
+          <Text
+            accessibilityRole="alert"
+            variant="label"
+            className="flex-1 font-normal text-red-700"
+          >
+            {error}
+          </Text>
+        </View>
       ) : null}
       <AppTextField
         label={firstLogin ? "Email khôi phục" : "Tài khoản"}
@@ -132,6 +153,11 @@ export function AccountSecurityForm({
         keyboardType={firstLogin ? "email-address" : "default"}
         autoComplete={firstLogin ? "email" : "username"}
         editable={!busy && (firstLogin || !challenge)}
+        icon={firstLogin ? "mail" : "user"}
+        placeholder={firstLogin ? "Nhập email khôi phục" : "Nhập tên tài khoản"}
+        returnKeyType="send"
+        onSubmitEditing={() => void sendCode()}
+        size={size}
       />
       {firstLogin || !challenge ? (
         <AppButton
@@ -143,6 +169,7 @@ export function AccountSecurityForm({
                 : "Gửi mã xác thực"
           }
           variant={firstLogin ? "secondary" : "primary"}
+          size={size}
           disabled={busy || cooldown > 0}
           loading={busy && !challenge}
           onPress={() => void sendCode()}
@@ -150,15 +177,19 @@ export function AccountSecurityForm({
       ) : null}
       {challenge ? (
         <>
-          <Text
-            accessibilityRole="text"
-            className="rounded-xl bg-blue-50 p-3 text-sm leading-6 text-brand-700"
-          >
-            {firstLogin
-              ? "Đã gửi mã đến email của bạn."
-              : "Nếu tài khoản có email khôi phục, mã xác thực sẽ được gửi đến email đó. Nếu chưa có email, hãy liên hệ nhà trường."}{" "}
-            Mã có hiệu lực 10 phút.
-          </Text>
+          <View className="flex-row gap-3 rounded-2xl bg-brand-50 px-4 py-3">
+            <Icon name="mail" size={18} color={theme.primary} />
+            <Text
+              accessibilityRole="text"
+              variant="label"
+              className="flex-1 font-normal text-brand-700"
+            >
+              {firstLogin
+                ? "Đã gửi mã đến email của bạn."
+                : "Nếu tài khoản có email khôi phục, mã xác thực sẽ được gửi đến email đó. Nếu chưa có email, hãy liên hệ nhà trường."}{" "}
+              Mã có hiệu lực 10 phút.
+            </Text>
+          </View>
           <AppTextField
             label="Mã xác thực"
             accessibilityLabel="Mã xác thực"
@@ -168,6 +199,9 @@ export function AccountSecurityForm({
             keyboardType="number-pad"
             autoComplete="one-time-code"
             editable={!busy}
+            icon="hash"
+            placeholder="Mã gồm 6 chữ số"
+            size={size}
           />
         </>
       ) : null}
@@ -181,8 +215,11 @@ export function AccountSecurityForm({
             secureTextEntry
             autoComplete="new-password"
             editable={!busy}
+            icon="lock"
+            placeholder="Nhập mật khẩu mới"
+            size={size}
           />
-          <Text className="text-xs leading-5 text-muted">
+          <Text variant="caption" className="-mt-2 text-muted">
             8–128 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt và không có
             khoảng trắng.
           </Text>
@@ -194,27 +231,28 @@ export function AccountSecurityForm({
             secureTextEntry
             autoComplete="new-password"
             editable={!busy}
+            icon="lock"
+            placeholder="Nhập lại mật khẩu mới"
+            returnKeyType="done"
+            onSubmitEditing={() => void complete()}
+            size={size}
           />
           <AppButton
             label={firstLogin ? "Hoàn tất & đăng nhập lại" : "Đặt lại mật khẩu"}
             disabled={busy || !challenge}
             loading={busy && Boolean(challenge)}
+            size={size}
             onPress={() => void complete()}
           />
         </>
       ) : null}
       {!firstLogin && challenge ? (
-        <>
-          <AppButton
-            label={cooldown ? `Gửi lại mã sau ${cooldown}s` : "Gửi lại mã"}
-            variant="ghost"
-            disabled={busy || cooldown > 0}
-            onPress={() => void sendCode()}
-          />
-          <AppButton
-            label="Đổi tài khoản"
-            variant="ghost"
+        <View className="flex-row items-center justify-between">
+          <Pressable
+            accessibilityRole="button"
             disabled={busy}
+            hitSlop={8}
+            className={`flex-row items-center gap-1.5 py-1 ${busy ? "opacity-50" : ""}`}
             onPress={() => {
               setChallenge(null);
               setCode("");
@@ -222,8 +260,25 @@ export function AccountSecurityForm({
               setConfirmation("");
               setError("");
             }}
-          />
-        </>
+          >
+            <Icon name="user" size={16} color={colors.muted} />
+            <Text variant="label" className="text-muted">
+              Đổi tài khoản
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy || cooldown > 0}
+            hitSlop={8}
+            className={`flex-row items-center gap-1.5 py-1 ${busy || cooldown > 0 ? "opacity-50" : ""}`}
+            onPress={() => void sendCode()}
+          >
+            <Icon name="refresh-cw" size={15} color={theme.primary} />
+            <Text variant="label" className="text-brand-600">
+              {cooldown ? `Gửi lại mã sau ${cooldown}s` : "Gửi lại mã"}
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );

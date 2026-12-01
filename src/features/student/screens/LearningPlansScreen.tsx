@@ -99,13 +99,13 @@ export function LearningPlansScreen({
             onPress={() => onNavigate({ screen: "plan", planId: plan.id })}
           >
             <AppCard className="p-5">
-              <Text className="text-xs font-bold text-brand-700">
+              <Text variant="caption" className="font-bold text-brand-700">
                 {statusLabels[plan.status]}
               </Text>
-              <Text className="mt-2 text-lg font-bold text-ink">
+              <Text variant="heading" className="mt-2 font-bold text-ink">
                 {plan.title}
               </Text>
-              <Text className="mt-2 text-sm leading-6 text-muted">
+              <Text variant="label" className="font-normal mt-2 text-muted">
                 {plan.summary}
               </Text>
               <LabelValue
@@ -116,7 +116,7 @@ export function LearningPlansScreen({
                 label="Hạn hoàn thành"
                 value={dateLabel(plan.dueAt)}
               />
-              <Text className="mt-3 text-sm font-bold text-brand-700">
+              <Text variant="label" className="mt-3 font-bold text-brand-700">
                 Mở lộ trình →
               </Text>
             </AppCard>
@@ -245,7 +245,7 @@ export function LearningPlanDetailScreen({
                 label="Hạn hoàn thành"
                 value={dateLabel(plan.dueAt)}
               />
-              <Text className="mt-3 text-sm leading-6 text-muted">
+              <Text variant="label" className="font-normal mt-3 text-muted">
                 {plan.successCriteria}
               </Text>
             </AppCard>
@@ -264,18 +264,18 @@ export function LearningPlanDetailScreen({
                   ["ASSIGNED", "IN_PROGRESS"].includes(plan.status);
                 return (
                   <AppCard key={task.id} className="p-5">
-                    <Text className="text-xs font-bold text-brand-700">
+                    <Text variant="caption" className="font-bold text-brand-700">
                       Bước {task.order} ·{" "}
                       {task.kind === "MATERIAL" ? "Đọc tài liệu" : "Luyện tập"}
                       {task.overdue ? " · Quá hạn" : ""}
                     </Text>
-                    <Text className="mt-2 text-lg font-bold text-ink">
+                    <Text variant="heading" className="mt-2 font-bold text-ink">
                       {task.title}
                     </Text>
-                    <Text className="mt-2 text-sm leading-6 text-muted">
+                    <Text variant="label" className="font-normal mt-2 text-muted">
                       {task.description}
                     </Text>
-                    <Text className="mt-3 text-sm font-bold text-muted">
+                    <Text variant="label" className="mt-3 font-bold text-muted">
                       {task.status === "CANCELLED"
                         ? "Đã hủy"
                         : task.progress?.status === "COMPLETED"
@@ -285,7 +285,7 @@ export function LearningPlanDetailScreen({
                             : "Chưa bắt đầu"}
                     </Text>
                     {locked ? (
-                      <Text className="mt-3 text-sm text-orange-700">
+                      <Text variant="label" className="font-normal mt-3 text-orange-700">
                         Hoàn thành bước đọc tài liệu trước khi làm bài luyện.
                       </Text>
                     ) : null}
@@ -318,13 +318,13 @@ export function LearningPlanDetailScreen({
                     {task.status !== "CANCELLED" &&
                     plan.status !== "CANCELLED" ? (
                       <View className="mt-5 gap-3">
-                        <Text className="text-sm font-bold text-ink">
+                        <Text variant="label" className="font-bold text-ink">
                           Cần giáo viên hỗ trợ?
                         </Text>
                         {thread ? (
                           <SupportThread request={thread} />
                         ) : task.progress?.difficultyNote ? (
-                          <Text className="text-sm text-muted">
+                          <Text variant="label" className="font-normal text-muted">
                             Đã báo: {task.progress.difficultyNote}
                           </Text>
                         ) : null}
@@ -351,7 +351,7 @@ export function LearningPlanDetailScreen({
                         {success === task.id ? (
                           <Text
                             accessibilityLiveRegion="polite"
-                            className="text-sm font-bold text-emerald-700"
+                            variant="label" className="font-bold text-emerald-700"
                           >
                             Đã gửi đến giáo viên.
                           </Text>
@@ -366,13 +366,13 @@ export function LearningPlanDetailScreen({
             <ImprovementPanel planId={planId} onNavigate={onNavigate} />
             {plan.history.length ? (
               <AppCard className="p-5">
-                <Text className="text-lg font-bold text-ink">
+                <Text variant="heading" className="font-bold text-ink">
                   Lịch sử cập nhật
                 </Text>
                 {plan.history.map((entry) => (
                   <Text
                     key={entry.id}
-                    className="mt-3 text-sm leading-6 text-muted"
+                    variant="label" className="font-normal mt-3 text-muted"
                   >
                     {dateLabel(entry.changedAt)} · {entry.reason}
                   </Text>
@@ -388,7 +388,7 @@ export function LearningPlanDetailScreen({
 function SupportThread({ request }: { request: LearningSupportRequest }) {
   return (
     <View className="gap-3 rounded-2xl bg-slate-50 p-4">
-      <Text className="text-xs font-bold text-brand-700">
+      <Text variant="caption" className="font-bold text-brand-700">
         {request.status === "RESOLVED"
           ? "Đã xử lý"
           : request.status === "IN_PROGRESS"
@@ -402,13 +402,13 @@ function SupportThread({ request }: { request: LearningSupportRequest }) {
           key={message.id}
           className={`rounded-xl p-3 ${message.authorRole === "STUDENT" ? "bg-brand-50" : "bg-white"}`}
         >
-          <Text className="text-xs font-bold text-brand-700">
+          <Text variant="caption" className="font-bold text-brand-700">
             {message.authorRole === "STUDENT" ? "Bạn" : message.authorName}
           </Text>
-          <Text className="mt-1 text-sm leading-6 text-ink">
+          <Text variant="label" className="font-normal mt-1 text-ink">
             {message.content}
           </Text>
-          <Text className="mt-1 text-xs text-subtle">
+          <Text variant="caption" className="mt-1 text-subtle">
             {dateLabel(message.createdAt)}
           </Text>
         </View>
@@ -430,7 +430,7 @@ function ImprovementPanel({
   );
   return (
     <AppCard className="p-5">
-      <Text className="text-lg font-bold text-ink">
+      <Text variant="heading" className="font-bold text-ink">
         Đánh giá kết quả theo mục tiêu
       </Text>
       <DataState state={state}>
@@ -462,12 +462,12 @@ function ImprovementPanel({
               );
               return (
                 <View key={phase} className="mt-4 rounded-2xl bg-slate-50 p-4">
-                  <Text className="text-base font-bold text-ink">
+                  <Text variant="body" className="font-bold text-ink">
                     {phase === "AFTER" ? "Sau lộ trình" : "Kiểm tra duy trì"}
                   </Text>
                   {item ? (
                     <>
-                      <Text className="mt-2 text-sm text-muted">
+                      <Text variant="label" className="font-normal mt-2 text-muted">
                         Tối thiểu {item.minimumQuestions} câu · hạn{" "}
                         {dateLabel(item.dueAt)}
                       </Text>
@@ -491,7 +491,7 @@ function ImprovementPanel({
                           }
                         />
                       ) : (
-                        <Text className="mt-3 text-sm text-muted">
+                        <Text variant="label" className="font-normal mt-3 text-muted">
                           {item.candidates.length
                             ? "Đã nộp, chờ giáo viên xác nhận."
                             : "Chưa có bài đã nộp; chưa được tính là 0 điểm."}
@@ -499,7 +499,7 @@ function ImprovementPanel({
                       )}
                       {item.reviewedAt ? (
                         <>
-                          <Text className="mt-3 text-sm font-bold text-brand-700">
+                          <Text variant="label" className="mt-3 font-bold text-brand-700">
                             {
                               (
                                 {
@@ -511,18 +511,18 @@ function ImprovementPanel({
                               )[item.computedStatus ?? "INSUFFICIENT_EVIDENCE"]
                             }
                           </Text>
-                          <Text className="mt-2 text-sm text-muted">
+                          <Text variant="label" className="font-normal mt-2 text-muted">
                             Thay đổi:{" "}
                             {item.comparison.deltaPercentagePoints ?? "—"} điểm
                             phần trăm
                           </Text>
                           {item.comparison.reasons.map((reason, i) => (
-                            <Text key={i} className="mt-2 text-sm text-muted">
+                            <Text key={i} variant="label" className="font-normal mt-2 text-muted">
                               {reason}
                             </Text>
                           ))}
                           {item.commentary ? (
-                            <Text className="mt-2 text-sm leading-6 text-ink">
+                            <Text variant="label" className="font-normal mt-2 text-ink">
                               {item.commentary}
                             </Text>
                           ) : null}
@@ -530,7 +530,7 @@ function ImprovementPanel({
                       ) : null}
                     </>
                   ) : (
-                    <Text className="mt-2 text-sm text-muted">
+                    <Text variant="label" className="font-normal mt-2 text-muted">
                       Chưa được giao bài đánh giá.
                     </Text>
                   )}
@@ -538,7 +538,7 @@ function ImprovementPanel({
               );
             })}
             {state.data.timeline.map((entry, index) => (
-              <Text key={index} className="mt-3 text-xs leading-5 text-muted">
+              <Text key={index} variant="caption" className="mt-3 text-muted">
                 {dateLabel(entry.at)} · {entry.label}
               </Text>
             ))}
@@ -558,7 +558,7 @@ export function MaterialStudyPanel({
 }) {
   return plan.materialStudy ? (
     <AppCard className="p-5">
-      <Text className="text-lg font-bold text-ink">Kiến thức cần ôn</Text>
+      <Text variant="heading" className="font-bold text-ink">Kiến thức cần ôn</Text>
       <LabelValue
         label="Bài luyện gần nhất / tốt nhất"
         value={`${plan.materialStudy.latestScore ?? "—"}% / ${plan.materialStudy.bestScore ?? "—"}%`}
@@ -579,12 +579,12 @@ export function MaterialStudyPanel({
             : `${plan.targetAccuracyPercent}%`
         }
       />
-      <Text className="mt-3 text-xs leading-5 text-muted">
+      <Text variant="caption" className="mt-3 text-muted">
         Điểm bài kiểm tra và bài luyện dùng hai bộ câu khác nhau; đặt cạnh nhau
         để theo dõi quá trình, không xem là phép đo tương đương.
       </Text>
       {plan.materialStudy.practiceScoreChange != null ? (
-        <Text className="mt-2 text-sm text-muted">
+        <Text variant="label" className="font-normal mt-2 text-muted">
           So với lượt luyện đầu:{" "}
           {plan.materialStudy.practiceScoreChange > 0 ? "+" : ""}
           {plan.materialStudy.practiceScoreChange} điểm phần trăm.
@@ -595,33 +595,33 @@ export function MaterialStudyPanel({
           key={section.id ?? index}
           className="mt-4 rounded-2xl bg-slate-50 p-4"
         >
-          <Text className="text-sm font-bold text-brand-700">
+          <Text variant="label" className="font-bold text-brand-700">
             {section.title} · trang {section.page}
           </Text>
-          <Text className="mt-2 text-sm leading-6 text-ink">
+          <Text variant="label" className="font-normal mt-2 text-ink">
             {section.theory}
           </Text>
           {section.keyPoints.map((point, i) => (
-            <Text key={i} className="mt-2 text-sm text-muted">
+            <Text key={i} variant="label" className="font-normal mt-2 text-muted">
               • {point}
             </Text>
           ))}
           {section.mistakes?.map((mistake, i) => (
             <View key={i} className="mt-3">
-              <Text className="text-sm font-bold text-ink">
+              <Text variant="label" className="font-bold text-ink">
                 {mistake.content}
               </Text>
-              <Text className="mt-1 text-sm text-muted">
+              <Text variant="label" className="font-normal mt-1 text-muted">
                 Bạn chọn: {mistake.selectedAnswer} · Đáp án:{" "}
                 {mistake.correctAnswer}
               </Text>
-              <Text className="mt-1 text-sm text-muted">
+              <Text variant="label" className="font-normal mt-1 text-muted">
                 {mistake.explanation}
               </Text>
             </View>
           ))}
           {section.citations.map((citation, i) => (
-            <Text key={i} className="mt-3 text-xs leading-5 text-subtle">
+            <Text key={i} variant="caption" className="mt-3 text-subtle">
               {citation.documentName}, trang {citation.page}: {citation.excerpt}
             </Text>
           ))}

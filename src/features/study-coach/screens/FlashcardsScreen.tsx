@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { studyCoachApi } from "@/features/study-coach/api/study-coach-api";
@@ -229,8 +229,8 @@ export function FlashcardsScreen({
           onPress={onBack}
           className="mb-2 min-h-11 flex-row items-center"
         >
-          <Feather name="arrow-left" size={18} color={colors.muted} />
-          <Text className="ml-2 font-bold text-muted">Study Coach</Text>
+          <Icon name="arrow-left" size={18} color={colors.muted} />
+          <Text variant="label" className="ml-2 font-bold text-muted">Study Coach</Text>
         </Pressable>
       ) : null}
       <AppHeader eyebrow="AI Study Coach" title="Flashcards" />
@@ -245,21 +245,21 @@ export function FlashcardsScreen({
           { id: "ALL", label: "Học tất cả" },
         ]}
       />
-      <Text className="mt-2 text-sm leading-6 text-muted">
+      <Text variant="label" className="font-normal mt-2 text-muted">
         Tự nhớ câu trả lời, lật thẻ rồi đánh giá để hệ thống lên lịch ôn tiếp
         theo.
       </Text>
 
-      <Text className="mt-3 text-sm font-bold text-muted">
+      <Text variant="label" className="mt-3 font-bold text-muted">
         Tối đa 30 thẻ đến hạn và thẻ mới mỗi phiên.
       </Text>
 
       {error && !current ? (
         <AppCard className="mt-7 items-center p-6">
-          <Feather name="alert-circle" size={28} color="#be123c" />
+          <Icon name="alert-circle" size={28} color="#be123c" />
           <Text
             accessibilityRole="alert"
-            className="mt-3 text-center text-sm font-semibold text-red-700"
+            variant="label" className="mt-3 text-center font-semibold text-red-700"
           >
             {error}
           </Text>
@@ -273,15 +273,15 @@ export function FlashcardsScreen({
 
       {!error && !current ? (
         <AppCard className="mt-7 items-center p-7">
-          <Feather
+          <Icon
             name={total ? "check-circle" : "book-open"}
             size={32}
             color={colors.brand[700]}
           />
-          <Text className="mt-4 text-center text-xl font-extrabold text-ink">
+          <Text variant="heading" className="mt-4 text-center font-extrabold text-ink">
             {total ? "Hoàn thành phiên học" : "Chưa có flashcard cần học"}
           </Text>
-          <Text className="mt-2 text-center text-sm leading-6 text-muted">
+          <Text variant="label" className="font-normal mt-2 text-center text-muted">
             {total
               ? `Bạn đã ôn ${reviewed}/${total} thẻ.`
               : "Bạn chưa có thẻ học. Hãy tải PDF trong Study Coach để AI tạo Flashcards."}
@@ -306,10 +306,10 @@ export function FlashcardsScreen({
         <>
           <View className="mt-6">
             <View className="flex-row justify-between">
-              <Text className="text-xs font-bold text-muted">
+              <Text variant="caption" className="font-bold text-muted">
                 {reviewed}/{total} đã ôn
               </Text>
-              <Text className="text-xs font-bold text-muted">
+              <Text variant="caption" className="font-bold text-muted">
                 {cards.length} còn lại
               </Text>
             </View>
@@ -325,23 +325,23 @@ export function FlashcardsScreen({
 
           <AppCard className="mt-5 p-6">
             <View className="flex-row flex-wrap gap-2">
-              <Text className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700">
+              <Text variant="caption" className="rounded-full bg-brand-50 px-3 py-1.5 font-bold text-brand-700">
                 {current.concept.title || "Khái niệm"}
               </Text>
-              <Text className="rounded-full bg-slate-50 px-3 py-1.5 text-xs font-bold text-muted">
+              <Text variant="caption" className="rounded-full bg-slate-50 px-3 py-1.5 font-bold text-muted">
                 {current.queueKind === "DUE" ? "Đến hạn" : "Thẻ mới"}
               </Text>
             </View>
-            <Text className="mt-8 text-xs font-bold uppercase tracking-wider text-subtle">
+            <Text variant="caption" className="mt-8 font-bold uppercase tracking-wider text-subtle">
               Câu hỏi
             </Text>
-            <Text className="mt-3 text-xl font-extrabold leading-8 text-ink">
+            <Text variant="heading" className="mt-3 font-extrabold text-ink">
               {current.front}
             </Text>
 
             {!revealed ? (
               <View className="mt-9">
-                <Text className="mb-4 text-center text-sm text-muted">
+                <Text variant="label" className="font-normal mb-4 text-center text-muted">
                   Hãy tự trả lời trước khi lật thẻ.
                 </Text>
                 <AppButton
@@ -354,26 +354,26 @@ export function FlashcardsScreen({
                 className="mt-8 border-t border-slate-100 pt-7"
                 accessibilityLiveRegion="polite"
               >
-                <Text className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                <Text variant="caption" className="font-bold uppercase tracking-wider text-emerald-700">
                   Đáp án
                 </Text>
-                <Text className="mt-3 text-base font-semibold leading-7 text-ink">
+                <Text variant="body" className="mt-3 font-semibold text-ink">
                   {current.back}
                 </Text>
                 {current.sourceReferences[0] ? (
                   <View className="mt-5 rounded-2xl bg-slate-50 p-4">
-                    <Text className="text-xs font-bold text-muted">
+                    <Text variant="caption" className="font-bold text-muted">
                       Nguồn
                       {current.sourceReferences[0].pageNumber
                         ? ` · trang ${current.sourceReferences[0].pageNumber}`
                         : ""}
                     </Text>
-                    <Text className="mt-2 text-sm leading-5 text-muted">
+                    <Text variant="label" className="font-normal mt-2 text-muted">
                       {current.sourceReferences[0].excerpt}
                     </Text>
                   </View>
                 ) : null}
-                <Text className="mt-7 text-sm font-extrabold text-ink">
+                <Text variant="label" className="mt-7 font-extrabold text-ink">
                   Bạn nhớ thẻ này thế nào?
                 </Text>
                 <View className="mt-3 flex-row flex-wrap gap-2">
@@ -387,12 +387,12 @@ export function FlashcardsScreen({
                       className={`min-h-16 min-w-[47%] flex-1 justify-center rounded-2xl px-4 ${rating.background} ${submitting || (pending && error) ? "opacity-50" : ""}`}
                     >
                       <Text
-                        className="font-extrabold"
+                        variant="label" className="font-extrabold"
                         style={{ color: rating.color }}
                       >
                         {rating.value} · {rating.label}
                       </Text>
-                      <Text className="mt-1 text-xs text-muted">
+                      <Text variant="caption" className="mt-1 text-muted">
                         {rating.detail}
                       </Text>
                     </Pressable>
@@ -401,7 +401,7 @@ export function FlashcardsScreen({
                 {submitting ? (
                   <View className="mt-4 flex-row items-center">
                     <ActivityIndicator color={colors.brand[700]} />
-                    <Text className="ml-2 text-sm font-bold text-brand-700">
+                    <Text variant="label" className="ml-2 font-bold text-brand-700">
                       Đang lưu lịch ôn...
                     </Text>
                   </View>
@@ -410,7 +410,7 @@ export function FlashcardsScreen({
                   <View className="mt-4 rounded-2xl bg-red-50 p-4">
                     <Text
                       accessibilityRole="alert"
-                      className="text-sm font-semibold text-red-700"
+                      variant="label" className="font-semibold text-red-700"
                     >
                       {error}
                     </Text>

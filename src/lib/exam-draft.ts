@@ -1,9 +1,10 @@
 import { Platform } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import type { ExamAnswer } from "@/types/learning";
+import { env } from "@/config/env";
 
 function key(userId: string, attemptId: string) {
-  return `estude.exam.${encodeURIComponent(userId)}.${encodeURIComponent(attemptId)}`;
+  return `estude.exam.${encodeURIComponent(env.apiUrl)}.${encodeURIComponent(userId)}.${encodeURIComponent(attemptId)}`;
 }
 function draftFile(userId: string, attemptId: string) {
   const directory = new Directory(Paths.document, "exam-drafts");

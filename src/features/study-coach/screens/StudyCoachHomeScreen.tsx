@@ -1,7 +1,8 @@
 import { Alert } from "@/lib/alert";
+import { toast } from "@/lib/toast";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Screen } from "@/components/layout/Screen";
 import { AppCard } from "@/components/ui/AppCard";
 import { AppButton } from "@/components/ui/AppButton";
@@ -138,7 +139,7 @@ export function StudyCoachHomeScreen({
         await studyCoachApi.cancelMaterial(accessToken, materialId);
         await refresh();
       } catch (cause) {
-        Alert.alert("Không thể hủy xử lý", safeMaterialError(cause));
+        toast.error("Không thể hủy xử lý", safeMaterialError(cause));
         await refresh();
       } finally {
         setCancellingId(null);
@@ -176,13 +177,13 @@ export function StudyCoachHomeScreen({
         />
       ) : null}
       <View className="rounded-[28px] bg-brand-700 p-6">
-        <Text className="text-xs font-bold uppercase tracking-widest text-blue-100">
+        <Text variant="caption" className="font-bold uppercase tracking-widest text-blue-100">
           AI Study Coach
         </Text>
-        <Text className="mt-2 text-3xl font-extrabold text-white">
+        <Text variant="display" className="mt-2 font-extrabold text-white">
           Học tiếp từ đúng nơi bạn cần
         </Text>
-        <Text className="mt-3 text-base leading-6 text-blue-50">
+        <Text variant="body" className="mt-3 text-blue-50">
           Ôn kiến thức, làm bài luyện và theo dõi tiến bộ từ tài liệu của bạn.
         </Text>
         {action ? (
@@ -192,10 +193,10 @@ export function StudyCoachHomeScreen({
             onPress={nextAction}
             className="mt-5 min-h-12 flex-row items-center justify-center rounded-2xl bg-white px-5"
           >
-            <Text className="font-extrabold text-brand-700">
+            <Text variant="label" className="font-extrabold text-brand-700">
               {actionLabels[action.actionType]}
             </Text>
-            <Feather
+            <Icon
               name="arrow-right"
               size={18}
               color={colors.brand[700]}
@@ -217,7 +218,7 @@ export function StudyCoachHomeScreen({
         <View className="mt-6 gap-6">
           {data.capabilities.materials.enabled ? (
             <View>
-              <Text className="text-xl font-extrabold text-ink">
+              <Text variant="heading" className="font-extrabold text-ink">
                 Tài liệu của bạn
               </Text>
               {data.capabilities.processing.enabled && accessToken ? (
@@ -227,7 +228,7 @@ export function StudyCoachHomeScreen({
                 />
               ) : (
                 <AppCard className="mt-3 p-4">
-                  <Text className="text-sm font-bold text-orange-700">
+                  <Text variant="label" className="font-bold text-orange-700">
                     Dịch vụ xử lý tài liệu chưa được cấu hình đầy đủ. Nội dung
                     đã xử lý vẫn có thể sử dụng.
                   </Text>
@@ -258,7 +259,7 @@ export function StudyCoachHomeScreen({
                     { id: "CANCELLED", label: "Đã hủy" },
                   ]}
                 />
-                <Text className="text-xs text-muted">
+                <Text variant="caption" className="text-muted">
                   {materials.length} tài liệu · trang{" "}
                   {Math.min(page, totalPages)}/{totalPages}
                 </Text>
@@ -293,24 +294,24 @@ export function StudyCoachHomeScreen({
                         <View className="flex-row items-start justify-between gap-3">
                           <View className="flex-1">
                             <Text
-                              className="text-base font-extrabold text-ink"
+                              variant="body" className="font-extrabold text-ink"
                               numberOfLines={2}
                             >
                               {material.title}
                             </Text>
-                            <Text className="mt-2 text-xs font-bold text-muted">
+                            <Text variant="caption" className="mt-2 font-bold text-muted">
                               {materialLifecycleLabels[material.lifecycle]} ·{" "}
                               {Math.max(1, Math.round(material.size / 1024))} KB
                             </Text>
                             <Text
-                              className={`mt-1 text-xs font-bold ${material.readyForStudy ? "text-emerald-700" : "text-orange-700"}`}
+                              variant="caption" className={`mt-1 font-bold ${material.readyForStudy ? "text-emerald-700" : "text-orange-700"}`}
                             >
                               {material.readyForStudy
                                 ? "Sẵn sàng học"
                                 : "Chưa sẵn sàng học"}
                             </Text>
                           </View>
-                          <Feather
+                          <Icon
                             name="chevron-right"
                             size={20}
                             color={colors.subtle}
@@ -335,10 +336,10 @@ export function StudyCoachHomeScreen({
                 </View>
               ) : (
                 <AppCard className="mt-3 p-5">
-                  <Text className="font-extrabold text-ink">
+                  <Text variant="label" className="font-extrabold text-ink">
                     Không có tài liệu phù hợp.
                   </Text>
-                  <Text className="mt-2 text-sm leading-6 text-muted">
+                  <Text variant="label" className="font-normal mt-2 text-muted">
                     Chọn môn học và tải PDF ở phía trên để bắt đầu.
                   </Text>
                 </AppCard>
@@ -347,7 +348,7 @@ export function StudyCoachHomeScreen({
           ) : null}
           {data.capabilities.mastery.enabled ? (
             <View>
-              <Text className="text-xl font-extrabold text-ink">
+              <Text variant="heading" className="font-extrabold text-ink">
                 Năng lực theo khái niệm
               </Text>
               {data.mastery.items.length ? (
@@ -360,14 +361,14 @@ export function StudyCoachHomeScreen({
                       key={state}
                       className="min-w-[47%] flex-1 rounded-2xl bg-white p-4"
                     >
-                      <Text className="text-2xl font-extrabold text-ink">
+                      <Text variant="title" className="font-extrabold text-ink">
                         {
                           data.mastery.items.filter(
                             (item) => item.state === state,
                           ).length
                         }
                       </Text>
-                      <Text className="mt-1 text-xs font-bold text-muted">
+                      <Text variant="caption" className="mt-1 font-bold text-muted">
                         {masteryLabels[state]}
                       </Text>
                     </View>
@@ -375,7 +376,7 @@ export function StudyCoachHomeScreen({
                 </View>
               ) : (
                 <AppCard className="mt-3 p-4">
-                  <Text className="text-sm leading-6 text-muted">
+                  <Text variant="label" className="font-normal text-muted">
                     Hoàn thành một vài câu hỏi để Study Coach bắt đầu hiểu tiến
                     trình của bạn.
                   </Text>
@@ -389,7 +390,7 @@ export function StudyCoachHomeScreen({
             </View>
           ) : null}
           <View>
-            <Text className="text-xl font-extrabold text-ink">
+            <Text variant="heading" className="font-extrabold text-ink">
               Tiếp tục học
             </Text>
             <View className="mt-3 flex-row flex-wrap gap-3">
@@ -423,7 +424,7 @@ function Shortcut({
   onPress,
 }: {
   label: string;
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   onPress: () => void;
 }) {
   return (
@@ -433,8 +434,8 @@ function Shortcut({
       onPress={onPress}
       className="min-h-24 min-w-[46%] flex-1 rounded-3xl bg-white p-4"
     >
-      <Feather name={icon} size={21} color={colors.brand[600]} />
-      <Text className="mt-3 text-sm font-extrabold text-ink">{label}</Text>
+      <Icon name={icon} size={21} color={colors.brand[600]} />
+      <Text variant="label" className="mt-3 font-extrabold text-ink">{label}</Text>
     </Pressable>
   );
 }
@@ -444,7 +445,7 @@ function LinkButton({
   onPress,
 }: {
   label: string;
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   onPress: () => void;
 }) {
   return (
@@ -454,8 +455,8 @@ function LinkButton({
       onPress={onPress}
       className="mt-3 min-h-12 flex-row items-center justify-center rounded-2xl bg-brand-50"
     >
-      <Feather name={icon} size={18} color={colors.brand[700]} />
-      <Text className="ml-2 font-extrabold text-brand-700">{label}</Text>
+      <Icon name={icon} size={18} color={colors.brand[700]} />
+      <Text variant="label" className="ml-2 font-extrabold text-brand-700">{label}</Text>
     </Pressable>
   );
 }

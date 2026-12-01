@@ -1,7 +1,12 @@
-import { ActivityIndicator, Pressable, type PressableProps } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  type PressableProps,
+} from "react-native";
 
 import { colors } from "@/theme/colors";
 import { AppText as Text } from "@/components/ui/Typography";
+import { useSchoolTheme } from "@/components/brand/SchoolTheme";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -10,9 +15,13 @@ interface AppButtonProps extends PressableProps {
   variant?: ButtonVariant;
   loading?: boolean;
   fullWidth?: boolean;
+  size?: "md" | "lg";
 }
 
-const variants: Record<ButtonVariant, { container: string; text: string; spinner: string }> = {
+const variants: Record<
+  ButtonVariant,
+  { container: string; text: string; spinner: string }
+> = {
   primary: {
     container: "bg-brand-600 active:bg-brand-700 shadow-sm",
     text: "text-white",
@@ -40,10 +49,12 @@ export function AppButton({
   variant = "primary",
   loading = false,
   fullWidth = true,
+  size = "md",
   disabled,
   className = "",
   ...props
 }: AppButtonProps) {
+  const theme = useSchoolTheme();
   const style = variants[variant];
 
   return (
@@ -54,9 +65,23 @@ export function AppButton({
       {...props}
     >
       {loading ? (
-        <ActivityIndicator color={style.spinner} />
+        <ActivityIndicator
+          color={
+            variant === "primary"
+              ? theme.onPrimary
+              : variant === "danger"
+                ? style.spinner
+                : theme.primary
+          }
+        />
       ) : (
-        <Text className={`text-base font-bold ${style.text}`}>{label}</Text>
+        <Text
+          variant={size === "lg" ? "lead" : "body"}
+          className={`font-bold ${style.text}`}
+          style={variant === "primary" ? { color: theme.onPrimary } : undefined}
+        >
+          {label}
+        </Text>
       )}
     </Pressable>
   );

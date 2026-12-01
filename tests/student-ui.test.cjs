@@ -18,6 +18,7 @@ function runtime(overrides = {}) {
     React.createElement(name, props, props.children);
   const mocks = {
     react: React,
+    nativewind: { vars: values => values },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "react-native": Object.fromEntries(
       [
@@ -30,8 +31,7 @@ function runtime(overrides = {}) {
         "ActivityIndicator",
       ].map((name) => [name, host(name)]),
     ),
-    "@expo/vector-icons": { Feather: host("Feather") },
-    "lucide-react-native": { BrainCircuit: host("BrainCircuit"), ListChecks: host("ListChecks") },
+    "@/components/ui/Icon": { Icon: host("Icon") },
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
     },
@@ -53,6 +53,7 @@ function runtime(overrides = {}) {
     "@/features/auth/context/AuthContext": {
       useAuth: () => ({
         accessToken: "test-token",
+        school: { id: "school-test", name: "Trường kiểm thử" },
         user: { id: "test-student", role: "STUDENT" },
       }),
     },
@@ -96,6 +97,23 @@ function runtime(overrides = {}) {
     },
     BackHandler: { addEventListener: () => ({ remove() {} }) },
     useWindowDimensions: () => ({ width: 390, height: 844 }),
+    Animated: (() => {
+      class Value {
+        constructor(value) { this.value = value; }
+        setValue(value) { this.value = value; }
+        stopAnimation() {}
+        interpolate() { return this; }
+      }
+      const animation = () => ({ start(callback) { callback?.({ finished: true }); } });
+      return {
+        Value,
+        View: host("Animated.View"),
+        ScrollView: host("Animated.ScrollView"),
+        spring: animation,
+        timing: animation,
+        event: () => () => {},
+      };
+    })(),
   });
   const context = {
     process: { env: {} },
@@ -107,6 +125,7 @@ function runtime(overrides = {}) {
     clearInterval,
     URL,
     TextEncoder,
+    AbortController,
     localStorage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -820,7 +839,11 @@ test("profile opens session management without fetching or displaying the sessio
   const buttons = tree.root.findAllByType("AppButton").map((node) => node.props.label);
   assert.ok(!buttons.includes("Kết thúc phiên"));
   assert.ok(!buttons.includes("Đăng xuất tất cả thiết bị"));
-  await click(tree, "Thiết bị đăng nhập");
+  const sessionsRow = tree.root
+    .findAllByType("Pressable")
+    .find((node) => node.props.accessibilityLabel === "Thiết bị đăng nhập");
+  assert.ok(sessionsRow, "Missing row: Thiết bị đăng nhập");
+  await act(async () => sessionsRow.props.onPress());
   assert.equal(opened, 1);
   assert.equal(fetched, 0);
   await unmount(tree);
@@ -889,7 +912,7 @@ test("home shows the student's full name and account code, with avatar opening p
     "@/features/auth/context/AuthContext": { useAuth: () => ({
       user: { id: "s", role: "STUDENT", fullName: "Nguyễn Anh Tùng", accountName: "9238429" }, accessToken: "t",
     }) },
-    "@/features/learning/components/WeeklyCalendar": { WeeklyCalendar: () => null },
+    "@/features/learning/components/WeekAgenda": { WeekAgenda: () => null },
     "@/features/learning/api/learning-api": { learningApi: {
       getStudentOverview: async () => ({ examResults: [] }), getExams: async () => [],
     } },
@@ -958,7 +981,6 @@ test("bottom navigation opens coach/plans and profile is a separate page with ne
   let hardwareBack;
   const native = app.load("react-native");
   native.BackHandler.addEventListener = (event, handler) => { hardwareBack = handler; return { remove() {} }; };
-  native.LayoutAnimation = { configureNext() {}, Types: { easeInEaseOut: "ease" }, Properties: { opacity: "opacity" } };
   const tree = await mount(app.load("@/navigation/AppNavigator").AppNavigator, {});
   const tabs = () => tree.root.findAllByType("Pressable").filter((node) => node.props.accessibilityRole === "tab");
   assert.deepEqual(tabs().map((node) => node.props.accessibilityLabel), ["Trang chủ", "Lớp học", "Study Coach", "Lộ trình", "Hoạt động"]);
@@ -993,5 +1015,115 @@ test("bottom navigation opens coach/plans and profile is a separate page with ne
   await act(async () => assert.equal(hardwareBack(), true));
   assert.equal(tree.root.findAllByType("HomeScreen").length, 1);
   assert.equal(tabs().length, 5);
+  await unmount(tree);
+});
+
+test('sign-in screen picks the school inline, then reveals the account fields', async () => {
+  const school = { id: 'alpha', slug: 'alpha', name: 'Trường Alpha', portalUrl: 'https://student-alpha.estude.io.vn' };
+  const other = { id: 'beta', slug: 'beta', name: 'Trường Beta', portalUrl: 'https://student-beta.estude.io.vn' };
+  const state = { school: null };
+  const calls = [];
+  let fail = true;
+  let rerender = () => {};
+  const auth = {
+    login: async () => {}, isSubmitting: false,
+    get school() { return state.school; },
+    selectSchool: async value => { calls.push(['select', value.id]); if (fail) throw new Error('Trường đang bảo trì'); state.school = value; rerender(); },
+    changeSchool: async () => { calls.push(['change']); state.school = null; rerender(); },
+  };
+  const app = runtime({
+    '@/components/brand/BrandLogo': { BrandLogo: props => React.createElement('BrandLogo', props) },
+    '@/features/auth/context/AuthContext': { useAuth: () => auth },
+    '@/features/auth/api/school-api': { schoolApi: { verify: async value => value, search: async () => ({ items: [school, other], hasMore: false, nextOffset: null }) } },
+  });
+  const { LoginScreen } = app.load('@/features/auth/screens/LoginScreen');
+  const tree = await mount(LoginScreen, {});
+  rerender = () => tree.update(React.createElement(LoginScreen, {}));
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+  const fields = () => tree.root.findAllByType('AppTextField').filter(node => ['Tài khoản', 'Mật khẩu'].includes(node.props.label));
+  const combobox = () => tree.root.findAllByType('Pressable').find(node => node.props.accessibilityRole === 'combobox');
+  const choose = async name => {
+    await act(async () => combobox().props.onPress());
+    const row = tree.root.findAllByType('Pressable').find(node => node.props.role === 'option' && node.props.accessibilityLabel === name);
+    await act(async () => { row.props.onPress(); await new Promise(resolve => setTimeout(resolve, 0)); });
+  };
+  assert.equal(fields().length, 0);
+  await choose(school.name);
+  assert.deepEqual(calls, [['select', 'alpha']]);
+  assert.ok(JSON.stringify(tree.toJSON()).includes('Trường đang bảo trì'));
+  assert.equal(fields().length, 0);
+  fail = false;
+  await choose(school.name);
+  assert.equal(state.school.id, 'alpha');
+  assert.equal(fields().length, 2);
+  assert.equal(combobox().props.accessibilityValue.text, school.name);
+  calls.length = 0;
+  await choose(other.name);
+  assert.deepEqual(calls, [['change'], ['select', 'beta']]);
+  assert.equal(state.school.id, 'beta');
+  await unmount(tree);
+});
+
+test('auth restoration never reuses legacy credentials without a school and changing schools clears all credentials', async () => {
+  const saved = new Map([['access', 'old-legacy-token'], ['portal', 'student']]);
+  let auth; let selectedOrigin = null; let verifyCalls = 0; let loginCalls = 0;
+  const secureStorage = {
+    getSchool: async () => saved.get('school') ?? null,
+    setSchool: async value => saved.set('school', value), clearSchool: async () => saved.delete('school'),
+    getAccessToken: async () => saved.get('access') ?? null,
+    setAccessToken: async value => saved.set('access', value), clearAccessToken: async () => saved.delete('access'),
+    getPortal: async () => saved.get('portal') ?? null,
+    setPortal: async value => saved.set('portal', value), clearPortal: async () => saved.delete('portal'),
+    getRefreshToken: async () => saved.get('refresh') ?? null,
+    setRefreshToken: async value => saved.set('refresh', value), clearRefreshToken: async () => saved.delete('refresh'),
+  };
+  const app = runtime({
+    '@/features/auth/context/AuthContext': undefined,
+    '@/config/env': { configureTenantApiUrl: value => { selectedOrigin = value; } },
+    '@/lib/storage': { secureStorage },
+    '@/lib/api-client': { ApiError: class extends Error { constructor(message, status) { super(message); this.status = status; } }, configureApiSession: () => {} },
+    '@/features/auth/api/school-api': { readSavedSchool: raw => raw ? JSON.parse(raw) : null, schoolApi: { verify: async school => { verifyCalls++; return school; } } },
+    '@/features/auth/api/auth-api': { authApi: { login: async () => { loginCalls++; return { accessToken: 'a-token', refreshToken: 'a-refresh', user: { id: 'student', role: 'STUDENT' } }; } } },
+  });
+  const { AuthProvider, useAuth } = app.load('@/features/auth/context/AuthContext');
+  function Capture() { auth = useAuth(); return null; }
+  const tree = await mount(AuthProvider, { children: React.createElement(Capture) });
+  assert.equal(auth.isRestoring, false);
+  assert.equal(auth.school, null);
+  assert.equal(saved.has('access'), false);
+  await assert.rejects(auth.login({ accountName: 'student', password: 'password' }), /chọn trường/);
+  assert.equal(loginCalls, 0);
+  const alpha = { id: 'alpha', slug: 'alpha', name: 'Alpha', portalUrl: 'https://student-alpha.estude.io.vn' };
+  await act(async () => auth.selectSchool(alpha));
+  assert.equal(auth.school.id, 'alpha');
+  assert.equal(selectedOrigin, alpha.portalUrl + '/api/v1');
+  await act(async () => auth.login({ accountName: 'student', password: 'password' }));
+  assert.equal(auth.user.id, 'student');
+  assert.equal(saved.get('refresh'), 'a-refresh');
+  assert.equal(verifyCalls, 2);
+  await act(async () => auth.changeSchool());
+  assert.equal(auth.user, null); assert.equal(auth.school, null); assert.equal(selectedOrigin, null);
+  assert.equal(saved.size, 0);
+  await unmount(tree);
+});
+
+test('school header renders the uploaded school image and never substitutes initials for a missing logo', async () => {
+  const app = runtime();
+  const { SchoolTheme } = app.load('@/components/brand/SchoolTheme');
+  const { BrandLogo } = app.load('@/components/brand/BrandLogo');
+  const school = { id: 'alpha', name: 'Trường Alpha', branding: { displayName: 'Trường Alpha', primaryColor: '#36cec4', logoUrl: 'https://student-alpha.estude.io.vn/api/v1/tenant/logo?v=3' } };
+  const element = value => React.createElement(SchoolTheme, { school: value }, React.createElement(BrandLogo));
+  let tree;
+  await act(async () => { tree = create(element(school)); });
+  assert.equal(tree.root.findByType('Image').props.source.uri, school.branding.logoUrl);
+  assert.equal(tree.root.findByType('Image').props.accessibilityLabel, 'Logo Trường Alpha');
+  await act(async () => tree.root.findByType('Image').props.onError());
+  assert.equal(tree.root.findAllByType('Image').length, 0);
+  assert.equal(tree.root.findAllByType('Text').some(node => node.props.children === 'TA'), false);
+  await act(async () => tree.update(element({ id: 'beta', name: 'Trường Beta', branding: { displayName: 'Trường Beta', primaryColor: '#2563eb', logoUrl: 'https://student-beta.estude.io.vn/api/v1/tenant/logo?v=8' } })));
+  assert.equal(tree.root.findByType('Image').props.source.uri, 'https://student-beta.estude.io.vn/api/v1/tenant/logo?v=8');
+  await act(async () => tree.update(element({ id: 'gamma', name: 'Trường Gamma', branding: { displayName: 'Trường Gamma', primaryColor: '#2563eb', logoUrl: null } })));
+  assert.equal(tree.root.findAllByType('Image').length, 0);
+  assert.ok(JSON.stringify(tree.toJSON()).includes('Trường Gamma'));
   await unmount(tree);
 });

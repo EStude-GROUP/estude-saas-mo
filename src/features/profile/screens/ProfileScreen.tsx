@@ -1,23 +1,22 @@
 import { Alert } from "@/lib/alert";
-import { useState } from "react";
+import { toast } from "@/lib/toast";
 import { Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import * as DocumentPicker from "expo-document-picker";
 import { AppText as Text } from "@/components/ui/Typography";
 import { Screen } from "@/components/layout/Screen";
-import { AppButton } from "@/components/ui/AppButton";
-import { AppCard } from "@/components/ui/AppCard";
 import { Avatar } from "@/components/ui/Avatar";
+import { useSchoolTheme } from "@/components/brand/SchoolTheme";
 import { authApi } from "@/features/auth/api/auth-api";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import {
   ErrorNotice,
-  LabelValue,
   dateLabel,
 } from "@/features/student/components/StudentUI";
 import { documentFormData } from "@/lib/files";
 import { colors } from "@/theme/colors";
+
 
 export function ProfileScreen({
   onOpenMenu,
@@ -32,16 +31,12 @@ export function ProfileScreen({
   onOpenSessions: () => void;
   onBack?: () => void;
 }) {
-  const {
-    user,
-    accessToken,
-    logout,
-    updateUser,
-  } = useAuth();
+  const { user, accessToken, logout, updateUser } = useAuth();
+  const { primary } = useSchoolTheme();
   const action = useAsyncAction();
-  const [message, setMessage] = useState("");
   if (!user || !accessToken) return null;
-  async function avatar() {
+
+  async function changeAvatar() {
     await action.run(async () => {
       const result = await DocumentPicker.getDocumentAsync({
         type: ["image/jpeg", "image/png", "image/webp"],
@@ -54,132 +49,270 @@ export function ProfileScreen({
       updateUser(
         await authApi.updateAvatar(accessToken!, await documentFormData(file)),
       );
-      setMessage("Đã cập nhật ảnh đại diện.");
+      toast.success("Đã cập nhật ảnh đại diện");
     });
   }
+
+  function confirmRemoveAvatar() {
+    Alert.alert("Xóa ảnh đại diện?", "Bạn có thể tải ảnh mới sau.", [
+      { text: "Hủy", style: "cancel" },
+      {
+        text: "Xóa ảnh",
+        style: "destructive",
+        onPress: () =>
+          void action.run(async () => {
+            updateUser(await authApi.removeAvatar(accessToken!));
+            toast.success("Đã xóa ảnh đại diện");
+          }),
+      },
+    ]);
+  }
+
+  const className = user.assignedClass?.name ?? user.grade ?? null;
+  const address =
+    [user.specificAddress, user.provinceCity].filter(Boolean).join(", ") ||
+    null;
+
   return (
     <Screen
       scrollable
       className="pb-32 pt-4"
       scrollViewProps={{ keyboardShouldPersistTaps: "handled" }}
     >
-      {onBack ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} className="mb-4 min-h-11 flex-row items-center gap-2 self-start rounded-full bg-white px-4">
-          <Feather name="arrow-left" size={18} color={colors.ink} />
-          <Text className="font-bold text-ink">Quay lại</Text>
-        </Pressable>
-      ) : null}
-      <View className="mt-6 items-center">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Mở menu"
-          onPress={onOpenMenu}
-          className="absolute right-0 top-0 size-11 items-center justify-center rounded-2xl bg-white shadow-sm"
-        >
-          <Feather name="menu" size={20} color={colors.ink} />
-        </Pressable>
-        <Avatar name={user.fullName} imageUrl={user.avatarUrl} size="lg" />
-        <Text className="mt-3 text-xl font-extrabold text-ink">
-          {user.fullName}
-        </Text>
-        <Text className="mt-1 text-sm text-muted">@{user.accountName}</Text>
-        <View className="mt-3 flex-row gap-2">
-          <AppButton
-            fullWidth={false}
-            label="Đổi ảnh"
-            variant="secondary"
-            disabled={action.busy}
-            onPress={() => void avatar()}
-          />
-          {user.avatarUrl ? (
-            <AppButton
-              fullWidth={false}
-              label="Xóa ảnh"
-              variant="ghost"
+      {/* School-colour hero with the avatar, matching the home screen. */}
+      <View className="-mx-5 -mt-4 overflow-hidden rounded-b-[32px] bg-brand-700 px-5 pb-20 pt-5">
+        <View
+          pointerEvents="none"
+          className="absolute -right-14 -top-20 size-56 rounded-full bg-brand-500"
+        />
+        <View
+          pointerEvents="none"
+          className="absolute -bottom-12 -left-10 size-32 rounded-full bg-brand-600"
+        />
+        <View className="w-full max-w-3xl self-center">
+          <View className="flex-row items-center justify-between">
+            {onBack ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Quay lại"
+                hitSlop={8}
+                onPress={onBack}
+                className="flex-row items-center gap-1.5 rounded-full border border-white/25 bg-white/15 py-2 pl-3 pr-4 active:bg-white/25"
+              >
+                <Icon name="arrow-left" size={18} color={colors.white} />
+                <Text variant="label" className="text-white">
+                  Quay lại
+                </Text>
+              </Pressable>
+            ) : (
+              <View />
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mở menu"
+              onPress={onOpenMenu}
+              className="size-11 items-center justify-center rounded-2xl border border-white/25 bg-white/15 active:bg-white/25"
+            >
+              <Icon name="menu" size={20} color={colors.white} />
+            </Pressable>
+          </View>
+
+          <View className="mt-4 items-center">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đổi ảnh đại diện"
               disabled={action.busy}
-              onPress={() =>
-                Alert.alert(
-                  "Xóa ảnh đại diện?",
-                  "Bạn có thể tải ảnh mới sau.",
-                  [
-                    { text: "Hủy", style: "cancel" },
-                    {
-                      text: "Xóa ảnh",
-                      style: "destructive",
-                      onPress: () =>
-                        void action.run(async () =>
-                          updateUser(await authApi.removeAvatar(accessToken)),
-                        ),
-                    },
-                  ],
-                )
-              }
-            />
-          ) : null}
+              onPress={() => void changeAvatar()}
+            >
+              <View className="rounded-full bg-white/25 p-1">
+                <Avatar
+                  name={user.fullName}
+                  imageUrl={user.avatarUrl}
+                  size="xl"
+                />
+              </View>
+              <View className="absolute bottom-0 right-0 size-9 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm">
+                <Icon name="camera" size={16} color={primary} />
+              </View>
+            </Pressable>
+            <Text
+              variant="title"
+              className="mt-4 text-center text-white"
+              numberOfLines={2}
+            >
+              {user.fullName}
+            </Text>
+            <Text variant="label" className="mt-1 font-medium text-white/80">
+              @{user.accountName}
+            </Text>
+            {user.avatarUrl ? (
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={8}
+                disabled={action.busy}
+                onPress={confirmRemoveAvatar}
+                className="mt-2 py-1"
+              >
+                <Text
+                  variant="caption"
+                  className="font-semibold text-white/80 underline"
+                >
+                  Xóa ảnh đại diện
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </View>
-      <ErrorNotice message={action.error} />
-      {message ? (
+
+      <View className="w-full max-w-3xl self-center">
+        <View className="-mt-12 rounded-3xl border border-line bg-white px-5 pb-2 pt-4 shadow-lg">
+          <View className="flex-row items-center justify-between">
+            <Text variant="heading" className="text-ink">
+              Thông tin cá nhân
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chỉnh sửa thông tin"
+              hitSlop={8}
+              disabled={action.busy}
+              onPress={onEditProfile}
+              className="flex-row items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5"
+            >
+              <Icon name="edit-2" size={14} color={primary} />
+              <Text variant="caption" className="font-semibold text-brand-700">
+                Chỉnh sửa
+              </Text>
+            </Pressable>
+          </View>
+          <InfoRow icon="users" label="Lớp" value={className} />
+          <InfoRow
+            icon="calendar"
+            label="Ngày sinh"
+            value={user.birthday ? dateLabel(user.birthday) : null}
+          />
+          <InfoRow icon="mail" label="Email" value={user.email || null} />
+          <InfoRow
+            icon="phone"
+            label="Số điện thoại"
+            value={user.phoneNumber || null}
+          />
+          <InfoRow icon="map-pin" label="Địa chỉ" value={address} last />
+        </View>
+
+        <ErrorNotice message={action.error} />
+
         <Text
-          accessibilityRole="alert"
-          className="mt-4 rounded-2xl bg-emerald-50 p-4 text-emerald-700"
+          variant="caption"
+          className="mb-2 ml-1 mt-6 font-semibold uppercase tracking-wide text-muted"
         >
-          {message}
+          Bảo mật
         </Text>
-      ) : null}
-      <AppCard className="mt-6 gap-4 p-5">
-        <Text className="text-lg font-bold text-ink">Thông tin cá nhân</Text>
-        <LabelValue
-          label="Lớp"
-          value={user.assignedClass?.name ?? user.grade ?? "Chưa cập nhật"}
-        />
-        <LabelValue
-          label="Ngày sinh"
-          value={user.birthday ? dateLabel(user.birthday) : "Chưa cập nhật"}
-        />
-        <LabelValue
-          label="Địa chỉ"
-          value={
-            [user.specificAddress, user.provinceCity]
-              .filter(Boolean)
-              .join(", ") || "Chưa cập nhật"
-          }
-        />
-        <LabelValue label="Email" value={user.email || "Chưa cập nhật"} />
-        <LabelValue
-          label="Số điện thoại"
-          value={user.phoneNumber || "Chưa cập nhật"}
-        />
-        <AppButton
-          label="Chỉnh sửa thông tin"
-          variant="secondary"
-          disabled={action.busy}
-          onPress={onEditProfile}
-        />
-      </AppCard>
-      <AppCard className="mt-5 gap-3 p-5">
-        <Text className="text-lg font-bold text-ink">Bảo mật</Text>
-        <AppButton
-          label="Đổi mật khẩu"
-          variant="secondary"
-          disabled={action.busy}
-          onPress={onChangePassword}
-        />
-        <AppButton
-          label="Thiết bị đăng nhập"
-          variant="secondary"
-          disabled={action.busy}
-          onPress={onOpenSessions}
-        />
-      </AppCard>
-      <View className="mt-6 gap-3">
-        <AppButton
-          label="Đăng xuất"
-          variant="ghost"
-          disabled={action.busy}
-          onPress={() => void logout()}
-        />
+        <View className="overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+          <MenuRow
+            icon="lock"
+            label="Đổi mật khẩu"
+            disabled={action.busy}
+            onPress={onChangePassword}
+          />
+          <MenuRow
+            icon="smartphone"
+            label="Thiết bị đăng nhập"
+            disabled={action.busy}
+            onPress={onOpenSessions}
+            divider
+          />
+        </View>
+
+        <View className="mt-4 overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+          <MenuRow
+            icon="log-out"
+            label="Đăng xuất"
+            danger
+            disabled={action.busy}
+            onPress={() => void logout()}
+          />
+        </View>
       </View>
     </Screen>
+  );
+}
+
+function InfoRow({
+  icon,
+  label,
+  value,
+  last = false,
+}: {
+  icon: IconName;
+  label: string;
+  value: string | null;
+  last?: boolean;
+}) {
+  return (
+    <View
+      className={`flex-row items-center gap-3 py-3 ${last ? "" : "border-b border-line"}`}
+    >
+      <View className="size-9 items-center justify-center rounded-xl bg-slate-100">
+        <Icon name={icon} size={16} color={colors.muted} />
+      </View>
+      <View className="flex-1">
+        <Text variant="caption" className="text-muted">
+          {label}
+        </Text>
+        <Text
+          variant="body"
+          className={value ? "font-semibold text-ink" : "text-subtle"}
+        >
+          {value ?? "Chưa cập nhật"}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function MenuRow({
+  icon,
+  label,
+  onPress,
+  disabled,
+  danger = false,
+  divider = false,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+  divider?: boolean;
+}) {
+  const { primary } = useSchoolTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      className={`flex-row items-center gap-3 px-4 py-3.5 active:bg-slate-50 ${divider ? "border-t border-line" : ""} ${disabled ? "opacity-60" : ""}`}
+    >
+      <View
+        className={`size-9 items-center justify-center rounded-xl ${danger ? "bg-red-50" : "bg-brand-50"}`}
+      >
+        <Icon
+          name={icon}
+          size={17}
+          color={danger ? colors.danger : primary}
+        />
+      </View>
+      <Text
+        variant="body"
+        className={`flex-1 font-semibold ${danger ? "text-red-600" : "text-ink"}`}
+      >
+        {label}
+      </Text>
+      {danger ? null : (
+        <Icon name="chevron-right" size={18} color={colors.subtle} />
+      )}
+    </Pressable>
   );
 }

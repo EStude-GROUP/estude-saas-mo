@@ -33,11 +33,12 @@ export function FirstLoginSetupModal() {
             <View className="w-full max-w-lg self-center rounded-3xl bg-white p-5">
               <Text
                 accessibilityRole="header"
-                className="text-center text-2xl font-extrabold text-brand-600"
+                variant="title"
+                className="text-center text-brand-600"
               >
                 Thiết lập tài khoản lần đầu
               </Text>
-              <Text className="mt-3 text-sm leading-6 text-muted">
+              <Text variant="label" className="font-normal mt-3 text-muted">
                 Đổi mật khẩu mặc định và xác thực email khôi phục trước khi bắt
                 đầu học.
               </Text>

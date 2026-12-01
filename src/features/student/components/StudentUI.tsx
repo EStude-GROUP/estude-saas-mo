@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/layout/Screen";
 import { AppText as Text } from "@/components/ui/Typography";
 import { ScreenState } from "@/components/ui/ScreenState";
@@ -45,18 +45,18 @@ export function StudentPage({
           onPress={onBack}
           className="mb-4 min-h-11 flex-row items-center gap-2 self-start rounded-full bg-white px-4"
         >
-          <Feather name="arrow-left" size={18} color={colors.ink} />
-          <Text className="font-bold text-ink">Quay lại</Text>
+          <Icon name="arrow-left" size={18} color={colors.ink} />
+          <Text variant="label" className="font-bold text-ink">Quay lại</Text>
         </Pressable>
       ) : null}
       <Text
         accessibilityRole="header"
-        className="text-2xl font-extrabold text-ink"
+        variant="title" className="font-extrabold text-ink"
       >
         {title}
       </Text>
       {subtitle ? (
-        <Text className="mt-2 text-sm leading-6 text-muted">{subtitle}</Text>
+        <Text variant="label" className="font-normal mt-2 text-muted">{subtitle}</Text>
       ) : null}
       <View className="mt-6 gap-4">{children}</View>
     </Screen>
@@ -107,7 +107,7 @@ export function Chips<T extends string>({
 }) {
   return (
     <View>
-      <Text className="mb-2 text-xs font-bold text-subtle">{label}</Text>
+      <Text variant="caption" className="mb-2 font-bold text-subtle">{label}</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -123,7 +123,7 @@ export function Chips<T extends string>({
             className={`min-h-11 justify-center rounded-full px-4 ${item.id === value ? "bg-brand-600" : "bg-white"}`}
           >
             <Text
-              className={`text-sm font-bold ${item.id === value ? "text-white" : "text-muted"}`}
+              variant="label" className={`font-bold ${item.id === value ? "text-white" : "text-muted"}`}
             >
               {item.label}
             </Text>
@@ -136,8 +136,8 @@ export function Chips<T extends string>({
 export function LabelValue({ label, value }: { label: string; value: string }) {
   return (
     <View className="flex-row justify-between gap-4 py-2">
-      <Text className="flex-1 text-sm text-muted">{label}</Text>
-      <Text className="flex-1 text-right text-sm font-bold text-ink">
+      <Text variant="label" className="font-normal flex-1 text-muted">{label}</Text>
+      <Text variant="label" className="flex-1 text-right font-bold text-ink">
         {value}
       </Text>
     </View>
@@ -147,7 +147,7 @@ export function ErrorNotice({ message }: { message: string | null }) {
   return message ? (
     <Text
       accessibilityRole="alert"
-      className="rounded-2xl bg-red-50 p-4 text-sm leading-6 text-red-700"
+      variant="label" className="font-normal rounded-2xl bg-red-50 p-4 text-red-700"
     >
       {message}
     </Text>

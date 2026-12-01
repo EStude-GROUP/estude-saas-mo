@@ -8,7 +8,7 @@ import {
   ScrollView,
   View,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 import * as DocumentPicker from "expo-document-picker";
 import { io, type Socket } from "socket.io-client";
 import {
@@ -348,7 +348,7 @@ export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
                   className={`min-h-11 justify-center rounded-full px-4 ${selectedClassId === item.id ? "bg-brand-600" : "bg-white"}`}
                 >
                   <Text
-                    className={`font-bold ${selectedClassId === item.id ? "text-white" : "text-muted"}`}
+                    variant="label" className={`font-bold ${selectedClassId === item.id ? "text-white" : "text-muted"}`}
                   >
                     {item.code}
                   </Text>
@@ -356,7 +356,7 @@ export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
               ))}
             </ScrollView>
             <View className="mx-5 mb-2">
-              <Text className="text-sm text-muted">
+              <Text variant="label" className="font-normal text-muted">
                 {
                   classesState.data.find((item) => item.id === selectedClassId)
                     ?.name
@@ -419,7 +419,7 @@ export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
                   key={`${file.uri}-${index}`}
                   className="flex-row items-center justify-between"
                 >
-                  <Text className="flex-1 text-xs text-muted" numberOfLines={1}>
+                  <Text variant="caption" className="flex-1 text-muted" numberOfLines={1}>
                     {file.name} · {Math.round(file.size! / 1024)} KB
                   </Text>
                   <Pressable
@@ -431,12 +431,12 @@ export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
                       )
                     }
                   >
-                    <Feather name="x" size={20} color={colors.muted} />
+                    <Icon name="x" size={20} color={colors.muted} />
                   </Pressable>
                 </View>
               ))}
               {pending ? (
-                <Text className="text-sm text-amber-700">
+                <Text variant="label" className="font-normal text-amber-700">
                   Nội dung đang chờ xác nhận. Gửi lại để kiểm tra với máy chủ.
                 </Text>
               ) : null}
@@ -448,7 +448,7 @@ export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
                   onPress={() => void pick()}
                   className="size-12 items-center justify-center rounded-full bg-white"
                 >
-                  <Feather
+                  <Icon
                     name="paperclip"
                     size={20}
                     color={colors.brand[600]}
@@ -461,7 +461,7 @@ export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
                   maxLength={2000}
                   placeholder="Viết tin nhắn..."
                   multiline
-                  className="max-h-28 min-h-12 flex-1 rounded-3xl bg-white px-4 py-3 text-base text-ink"
+                  variant="body" className="max-h-28 min-h-12 flex-1 rounded-3xl bg-white px-4 py-3 text-ink"
                 />
                 <Pressable
                   accessibilityLabel={
@@ -476,7 +476,7 @@ export function ChatScreen({ initialClassId }: { initialClassId?: string }) {
                   onPress={() => void sendMessage()}
                   className="size-12 items-center justify-center rounded-full bg-brand-600"
                 >
-                  <Feather
+                  <Icon
                     name={pending ? "refresh-cw" : "arrow-up"}
                     size={20}
                     color={colors.white}
@@ -509,7 +509,7 @@ function MessageBubble({
         />
       ) : null}
       <View className={`max-w-[84%] ${mine ? "items-end" : "items-start"}`}>
-        <Text className="mb-1 px-1 text-xs font-semibold text-subtle">
+        <Text variant="caption" className="mb-1 px-1 font-semibold text-subtle">
           {mine ? "Bạn" : message.sender.fullName}
         </Text>
         <View
@@ -518,17 +518,17 @@ function MessageBubble({
           {message.content ? (
             <Text
               selectable
-              className={`text-base leading-6 ${mine ? "text-white" : "text-ink"}`}
+              variant="body" className={`${mine ? "text-white" : "text-ink"}`}
             >
               {message.content}
             </Text>
           ) : null}
           {message.attachments?.map((file) => (
             <View key={file.id} className="rounded-2xl bg-brand-50 p-3">
-              <Text className="text-sm font-bold text-brand-700">
+              <Text variant="label" className="font-bold text-brand-700">
                 {file.originalName}
               </Text>
-              <Text className="mt-1 text-xs text-muted">
+              <Text variant="caption" className="mt-1 text-muted">
                 {Math.round(file.size / 1024)} KB
               </Text>
               <View className="mt-1 flex-row gap-3">
@@ -538,7 +538,7 @@ function MessageBubble({
                     onPress={() => onAttachment(file, true)}
                     className="min-h-11 justify-center"
                   >
-                    <Text className="font-bold text-brand-700">Xem ảnh</Text>
+                    <Text variant="label" className="font-bold text-brand-700">Xem ảnh</Text>
                   </Pressable>
                 ) : null}
                 <Pressable
@@ -546,13 +546,13 @@ function MessageBubble({
                   onPress={() => onAttachment(file, false)}
                   className="min-h-11 justify-center"
                 >
-                  <Text className="font-bold text-brand-700">Tải xuống</Text>
+                  <Text variant="label" className="font-bold text-brand-700">Tải xuống</Text>
                 </Pressable>
               </View>
             </View>
           ))}
         </View>
-        <Text className="mt-1 px-1 text-xs text-subtle">
+        <Text variant="caption" className="mt-1 px-1 text-subtle">
           {new Date(message.createdAt).toLocaleString("vi-VN", {
             day: "2-digit",
             month: "2-digit",

@@ -5,20 +5,14 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: {
-          50: "#eef7ff",
-          100: "#d9ecff",
-          200: "#bcddff",
-          300: "#8ec8ff",
-          400: "#59a8ff",
-          500: "#3488fb",
-          600: "#2269ef",
-          700: "#1a53dc",
-          800: "#1c45b2",
-          900: "#1d3d8c",
-        },
+        brand: Object.fromEntries(
+          [50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((shade) => [
+            shade,
+            `rgb(var(--color-brand-${shade}) / <alpha-value>)`,
+          ]),
+        ),
         ink: "#12233f",
-        canvas: "#f4f8fc",
+        canvas: "rgb(var(--color-canvas) / <alpha-value>)",
         muted: "#64748b",
         subtle: "#94a3b8",
         line: "#e2e8f0",

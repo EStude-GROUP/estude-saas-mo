@@ -198,7 +198,7 @@ export function PracticeScreen({
               onNavigate={onNavigate}
             />
             {practice?.status === "SUBMITTED" ? (
-              <Text className="rounded-xl bg-brand-50 p-4 text-sm font-bold text-brand-700">
+              <Text variant="label" className="rounded-xl bg-brand-50 p-4 font-bold text-brand-700">
                 {state.data.plan.materialStudy.passed
                   ? "Đã đạt ngưỡng hoàn thành."
                   : "Chưa đạt ngưỡng; xem lời giải, ôn lại mục liên quan rồi làm lại."}
@@ -208,7 +208,7 @@ export function PracticeScreen({
         ) : null}
         {locked ? (
           <AppCard className="p-5">
-            <Text className="text-sm leading-6 text-orange-700">
+            <Text variant="label" className="font-normal text-orange-700">
               Mở và xác nhận đã đọc xong tài liệu trong lộ trình trước khi bắt
               đầu bài luyện.
             </Text>
@@ -224,7 +224,7 @@ export function PracticeScreen({
         {practice && !locked ? (
           <>
             {rejected ? (
-              <Text className="text-sm leading-6 text-orange-700">
+              <Text variant="label" className="font-normal text-orange-700">
                 Giáo viên đã bác bỏ câu hỏi trong bộ này. Chờ nội dung được điều
                 chỉnh trước khi bắt đầu hoặc luyện lại.
               </Text>
@@ -233,12 +233,12 @@ export function PracticeScreen({
             practice.startedAt &&
             practice.status !== "SUBMITTED" ? (
               <AppCard className="p-5">
-                <Text className="text-sm font-bold text-muted">
+                <Text variant="label" className="font-bold text-muted">
                   {timeExpired
                     ? "Đã hết thời gian – hãy nộp bài"
                     : "Thời gian còn lại"}
                 </Text>
-                <Text className="mt-2 text-2xl font-extrabold text-brand-700">
+                <Text variant="title" className="mt-2 font-extrabold text-brand-700">
                   {String(Math.floor(remaining / 60)).padStart(2, "0")}:
                   {String(remaining % 60).padStart(2, "0")}
                 </Text>
@@ -246,10 +246,10 @@ export function PracticeScreen({
             ) : null}
             {practice.status !== "SUBMITTED" && !practice.startedAt ? (
               <AppCard className="p-5">
-                <Text className="text-lg font-bold text-ink">
+                <Text variant="heading" className="font-bold text-ink">
                   Chọn chế độ luyện
                 </Text>
-                <Text className="mt-3 text-sm leading-6 text-muted">
+                <Text variant="label" className="font-normal mt-3 text-muted">
                   Chế độ dễ có gợi ý. Chế độ khó giúp bạn tự kiểm tra kiến thức.
                 </Text>
                 <AppButton
@@ -269,20 +269,20 @@ export function PracticeScreen({
             ) : null}
             {practice.status === "SUBMITTED" ? (
               <AppCard className="p-5">
-                <Text className="text-2xl font-extrabold text-brand-700">
+                <Text variant="title" className="font-extrabold text-brand-700">
                   {practice.score ?? "—"}%
                 </Text>
-                <Text className="mt-2 text-sm text-muted">
+                <Text variant="label" className="font-normal mt-2 text-muted">
                   {practice.correctCount ?? "—"}/{practice.totalQuestions} câu
                   đúng · {practice.durationSeconds ?? "—"} giây
                 </Text>
-                <Text className="mt-2 text-xs text-muted">
+                <Text variant="caption" className="mt-2 text-muted">
                   {practice.assistance === "SYSTEM_HINTS_USED"
                     ? "Có dùng gợi ý hệ thống"
                     : "Không dùng gợi ý hệ thống"}
                 </Text>
                 {practice.feedback?.map((feedback, i) => (
-                  <Text key={i} className="mt-3 text-sm leading-6 text-muted">
+                  <Text key={i} variant="label" className="font-normal mt-3 text-muted">
                     {feedback.topicName}: {feedback.recommendation} · Ôn lại{" "}
                     {dateLabel(feedback.reviewAt)}
                   </Text>
@@ -307,16 +307,16 @@ export function PracticeScreen({
             {current &&
             (practice.startedAt || practice.status === "SUBMITTED") ? (
               <>
-                <Text className="text-sm font-bold text-muted">
+                <Text variant="label" className="font-bold text-muted">
                   Câu {index + 1}/{practice.questions.length} ·{" "}
                   {current.topicName}
                 </Text>
                 <AppCard className="p-5">
-                  <Text className="text-lg font-bold leading-7 text-ink">
+                  <Text variant="heading" className="font-bold text-ink">
                     {current.content}
                   </Text>
                   {current.reviewDecision ? (
-                    <Text className="mt-2 text-xs text-muted">
+                    <Text variant="caption" className="mt-2 text-muted">
                       Giáo viên:{" "}
                       {current.reviewDecision === "CONFIRMED"
                         ? "Đã xác nhận"
@@ -356,7 +356,7 @@ export function PracticeScreen({
                           }
                           className={`min-h-14 rounded-2xl border p-4 ${correct ? "border-emerald-400 bg-emerald-50" : selected ? "border-brand-400 bg-brand-50" : "border-slate-100 bg-slate-50"}`}
                         >
-                          <Text className="text-sm leading-6 text-ink">
+                          <Text variant="label" className="font-normal text-ink">
                             {option.label}. {option.text}
                             {correct ? " ✓" : ""}
                           </Text>
@@ -365,7 +365,7 @@ export function PracticeScreen({
                     })}
                   </View>
                   {practice.status === "SUBMITTED" ? (
-                    <Text className="mt-4 text-sm leading-6 text-muted">
+                    <Text variant="label" className="font-normal mt-4 text-muted">
                       {current.correct ? "Trả lời đúng." : "Cần ôn lại."}{" "}
                       {current.explanation}
                     </Text>
@@ -394,7 +394,7 @@ export function PracticeScreen({
                     />
                   ) : null}
                   {hints[current.id] ? (
-                    <Text className="mt-3 text-sm leading-6 text-orange-700">
+                    <Text variant="label" className="font-normal mt-3 text-orange-700">
                       {hints[current.id]}
                     </Text>
                   ) : null}
@@ -434,7 +434,7 @@ export function PracticeScreen({
                       className={`size-11 items-center justify-center rounded-full ${i === index ? "bg-brand-600" : answers[question.id]?.length ? "bg-emerald-100" : "bg-white"}`}
                     >
                       <Text
-                        className={`font-bold ${i === index ? "text-white" : "text-ink"}`}
+                        variant="label" className={`font-bold ${i === index ? "text-white" : "text-ink"}`}
                       >
                         {i + 1}
                       </Text>
@@ -452,12 +452,12 @@ export function PracticeScreen({
             ) : null}
             {practice.attemptHistory.length ? (
               <AppCard className="p-5">
-                <Text className="text-lg font-bold text-ink">
+                <Text variant="heading" className="font-bold text-ink">
                   Lịch sử bài luyện
                 </Text>
                 {practice.attemptHistory.map((item) => (
                   <View key={item.id} className="mt-4">
-                    <Text className="text-sm text-muted">
+                    <Text variant="label" className="font-normal text-muted">
                       Lượt {item.attemptNumber} · {item.score ?? "—"}% ·{" "}
                       {dateLabel(item.submittedAt)}
                     </Text>
@@ -502,15 +502,15 @@ export function PracticeResultScreen({
         {state.data ? (
           <>
             <AppCard className="p-5">
-              <Text className="text-2xl font-extrabold text-brand-700">
+              <Text variant="title" className="font-extrabold text-brand-700">
                 {state.data.score ?? "—"}%
               </Text>
-              <Text className="mt-3 text-sm text-muted">
+              <Text variant="label" className="font-normal mt-3 text-muted">
                 Lượt {state.data.attemptNumber} ·{" "}
                 {state.data.correctCount ?? "—"}/{state.data.totalQuestions} câu
                 đúng · {state.data.durationSeconds ?? "—"} giây
               </Text>
-              <Text className="mt-2 text-xs text-muted">
+              <Text variant="caption" className="mt-2 text-muted">
                 {dateLabel(state.data.submittedAt)} ·{" "}
                 {state.data.assistance === "SYSTEM_HINTS_USED"
                   ? "Có dùng gợi ý"
@@ -535,23 +535,23 @@ function QuestionResult({
 }) {
   return (
     <AppCard className="p-5">
-      <Text className="text-xs font-bold text-brand-700">
+      <Text variant="caption" className="font-bold text-brand-700">
         Câu {index + 1} · {question.correct ? "Đúng" : "Sai / chưa trả lời"}
       </Text>
-      <Text className="mt-2 text-base font-bold leading-7 text-ink">
+      <Text variant="body" className="mt-2 font-bold text-ink">
         {question.content}
       </Text>
       {question.options.map((option) => (
         <Text
           key={option.id}
-          className={`mt-3 text-sm leading-6 ${question.correctOptionIds?.includes(option.id) ? "font-bold text-emerald-700" : "text-muted"}`}
+          variant="label" className={`mt-3 ${question.correctOptionIds?.includes(option.id) ? "font-bold text-emerald-700" : "text-muted"}`}
         >
           {option.label}. {option.text}
           {question.selectedOptionIds?.includes(option.id) ? " ← Bạn chọn" : ""}
           {question.correctOptionIds?.includes(option.id) ? " ✓" : ""}
         </Text>
       ))}
-      <Text className="mt-4 text-sm leading-6 text-muted">
+      <Text variant="label" className="font-normal mt-4 text-muted">
         {question.explanation}
       </Text>
     </AppCard>

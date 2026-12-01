@@ -106,7 +106,7 @@ export function CourseContentScreen({
             onPress={onBack}
             className="mb-3 px-2 py-2"
           >
-            <Text className="font-bold text-brand-600">← Môn học</Text>
+            <Text variant="label" className="font-bold text-brand-600">← Môn học</Text>
           </Pressable>
           <AppHeader
             eyebrow={course.schoolClass.name}
@@ -122,31 +122,31 @@ export function CourseContentScreen({
         }}
         className="mt-3 py-2"
       >
-        <Text className="text-sm font-bold text-brand-600">
+        <Text variant="label" className="font-bold text-brand-600">
           Làm mới nội dung và tiến độ
         </Text>
       </Pressable>
       {progress.data ? (
         <AppCard className="mt-2 p-4">
-          <Text className="text-lg font-extrabold text-ink">
+          <Text variant="heading" className="font-extrabold text-ink">
             {progress.data.percent}% hoàn thành
           </Text>
-          <Text className="mt-1 text-sm text-muted">
+          <Text variant="label" className="font-normal mt-1 text-muted">
             {progress.data.completedLessons}/{progress.data.requiredLessons} bài
             học bắt buộc
           </Text>
-          <Text className="mt-1 text-xs text-muted">
+          <Text variant="caption" className="mt-1 text-muted">
             Mở tài nguyên chỉ xác nhận đã truy cập, không xác nhận đã hiểu bài.
           </Text>
         </AppCard>
       ) : null}
       {progress.error ? (
-        <Text className="mt-2 text-sm text-red-600">
+        <Text variant="label" className="font-normal mt-2 text-red-600">
           Tiến độ: {progress.error}
         </Text>
       ) : null}
       {error ? (
-        <Text accessibilityRole="alert" className="mt-3 text-sm text-red-600">
+        <Text accessibilityRole="alert" variant="label" className="font-normal mt-3 text-red-600">
           {error}
         </Text>
       ) : null}
@@ -173,10 +173,10 @@ export function CourseContentScreen({
                     setLessonId("");
                   }}
                 >
-                  <Text className="font-extrabold text-ink">
+                  <Text variant="label" className="font-extrabold text-ink">
                     {i + 1}. {topic.name}
                   </Text>
-                  <Text className="mt-1 text-xs text-muted">
+                  <Text variant="caption" className="mt-1 text-muted">
                     {topicProgress
                       ? `${topicProgress.completedLessons}/${topicProgress.requiredLessons} bài · ${topicProgress.percent}%`
                       : `${topic.lessons?.length ?? 0} bài học`}
@@ -185,7 +185,7 @@ export function CourseContentScreen({
                 {topicId === topic.id ? (
                   <View className="mt-3 gap-3">
                     {topic.description ? (
-                      <Text className="text-sm text-muted">
+                      <Text variant="label" className="font-normal text-muted">
                         {topic.description}
                       </Text>
                     ) : null}
@@ -209,7 +209,7 @@ export function CourseContentScreen({
                             }}
                             className="rounded-lg bg-slate-50 p-3"
                           >
-                            <Text className="font-semibold text-brand-700">
+                            <Text variant="label" className="font-semibold text-brand-700">
                               {material.originalName}
                             </Text>
                           </Pressable>
@@ -232,10 +232,10 @@ export function CourseContentScreen({
                               )
                             }
                           >
-                            <Text className="font-bold text-ink">
+                            <Text variant="label" className="font-bold text-ink">
                               Bài {index + 1}: {lesson.title}
                             </Text>
-                            <Text className="mt-1 text-xs text-muted">
+                            <Text variant="caption" className="mt-1 text-muted">
                               {statusLabel(lessonProgress?.status)}
                               {lessonProgress?.required === false
                                 ? " · Tự chọn"
@@ -245,12 +245,12 @@ export function CourseContentScreen({
                           {lessonId === lesson.id ? (
                             <View className="mt-3 gap-3">
                               {lesson.description ? (
-                                <Text className="text-sm text-muted">
+                                <Text variant="label" className="font-normal text-muted">
                                   {lesson.description}
                                 </Text>
                               ) : null}
                               {lesson.content ? (
-                                <Text className="text-sm leading-6 text-ink">
+                                <Text variant="label" className="font-normal text-ink">
                                   {lesson.content}
                                 </Text>
                               ) : null}
@@ -264,7 +264,7 @@ export function CourseContentScreen({
                                 }
                                 className="rounded-lg bg-brand-50 p-3"
                               >
-                                <Text className="font-bold text-brand-700">
+                                <Text variant="label" className="font-bold text-brand-700">
                                   Bài tập của bài học →
                                 </Text>
                               </Pressable>
@@ -283,10 +283,10 @@ export function CourseContentScreen({
                                     onPress={() => void open(resource)}
                                     className="rounded-lg bg-white p-3"
                                   >
-                                    <Text className="font-semibold text-brand-700">
+                                    <Text variant="label" className="font-semibold text-brand-700">
                                       {resource.title}
                                     </Text>
-                                    <Text className="mt-1 text-xs text-muted">
+                                    <Text variant="caption" className="mt-1 text-muted">
                                       {resource.type} ·{" "}
                                       {statusLabel(activity?.status)}
                                       {activity?.required === false
@@ -320,10 +320,10 @@ export function CourseContentScreen({
                                     key={`${activity.type}-${activity.id}`}
                                     className="rounded-lg bg-white p-3"
                                   >
-                                    <Text className="font-semibold text-ink">
+                                    <Text variant="label" className="font-semibold text-ink">
                                       {activity.title}
                                     </Text>
-                                    <Text className="text-xs text-muted">
+                                    <Text variant="caption" className="text-muted">
                                       {activity.type === "ASSIGNMENT"
                                         ? "Bài tập"
                                         : "Bài kiểm tra"}{" "}
@@ -346,7 +346,7 @@ export function CourseContentScreen({
                                   }
                                   className="rounded-lg bg-brand-600 p-3"
                                 >
-                                  <Text className="text-center font-bold text-white">
+                                  <Text variant="label" className="text-center font-bold text-white">
                                     Đánh dấu hoàn thành bài học
                                   </Text>
                                 </Pressable>

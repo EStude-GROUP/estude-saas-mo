@@ -122,10 +122,10 @@ export function CourseDetailScreen({
         ) : null}
         {tab === "overview" && state.data ? (
           <AppCard className="p-5">
-            <Text className="text-lg font-extrabold text-ink">
+            <Text variant="heading" className="font-extrabold text-ink">
               Thông tin môn học
             </Text>
-            <Text className="mt-3 text-sm leading-6 text-muted">
+            <Text variant="label" className="font-normal mt-3 text-muted">
               {state.data.course.subject.description ||
                 "Học liệu và bài kiểm tra được giáo viên cập nhật tại đây."}
             </Text>
@@ -168,13 +168,13 @@ export function CourseDetailScreen({
                 key={material.id}
                 className={`p-5 ${material.id === materialId ? "border border-brand-400" : ""}`}
               >
-                <Text className="text-xs font-bold text-brand-700">
+                <Text variant="caption" className="font-bold text-brand-700">
                   {topic.name}
                 </Text>
-                <Text className="mt-2 text-base font-bold text-ink">
+                <Text variant="body" className="mt-2 font-bold text-ink">
                   {material.originalName}
                 </Text>
-                <Text className="mt-2 text-xs text-muted">
+                <Text variant="caption" className="mt-2 text-muted">
                   {Math.ceil(material.size / 1024)} KB ·{" "}
                   {dateLabel(material.createdAt)}
                 </Text>
@@ -211,7 +211,7 @@ export function CourseDetailScreen({
               </AppCard>
             ))
           ) : (
-            <Text className="text-sm text-muted">
+            <Text variant="label" className="font-normal text-muted">
               Chưa có học liệu được công bố.
             </Text>
           )
@@ -228,7 +228,7 @@ export function CourseDetailScreen({
               { id: "ENDED", label: "Kết thúc" },
             ]} />
             {exams.map((exam, index) => <ExamCard key={exam.id} exam={exam} index={index} teacher={false} onPress={() => onNavigate({ screen: "exam", examId: exam.id })} />)}
-            {!exams.length ? <Text className="text-sm text-muted">Chưa có bài thi phù hợp trong lớp này.</Text> : null}
+            {!exams.length ? <Text variant="label" className="font-normal text-muted">Chưa có bài thi phù hợp trong lớp này.</Text> : null}
           </>
         ) : null}
         {tab === "review"
@@ -252,14 +252,14 @@ export function CourseDetailScreen({
                   }
                 >
                   <AppCard className="p-5">
-                    <Text className="text-base font-bold text-ink">
+                    <Text variant="body" className="font-bold text-ink">
                       {exam.title}
                     </Text>
-                    <Text className="mt-2 text-sm text-muted">
+                    <Text variant="label" className="font-normal mt-2 text-muted">
                       {exam.settings.durationMinutes} phút · {exam.totalPoints}{" "}
                       điểm
                     </Text>
-                    <Text className="mt-3 text-sm font-bold text-brand-700">
+                    <Text variant="label" className="mt-3 font-bold text-brand-700">
                       {tab === "review"
                         ? "Xem phân tích và ôn tập →"
                         : "Mở bài thi →"}
@@ -273,7 +273,7 @@ export function CourseDetailScreen({
           (exam) =>
             tab !== "review" || exam.currentAttempt?.status === "SUBMITTED",
         ) ? (
-          <Text className="text-sm text-muted">Chưa có bài thi phù hợp.</Text>
+          <Text variant="label" className="font-normal text-muted">Chưa có bài thi phù hợp.</Text>
         ) : null}
       </DataState>
     </StudentPage>

@@ -101,10 +101,10 @@ export function StudyAnalysisScreen({
         {report && tab === "analysis" ? (
           <>
             <AppCard className="p-5">
-              <Text className="text-lg font-extrabold text-ink">
+              <Text variant="heading" className="font-extrabold text-ink">
                 Tổng quan kết quả
               </Text>
-              <Text className="mt-3 text-sm leading-7 text-muted">
+              <Text variant="label" className="font-normal mt-3 text-muted">
                 {report.summary}
               </Text>
               <LabelValue
@@ -124,12 +124,12 @@ export function StudyAnalysisScreen({
                 value={`${report.performance.accuracy}%`}
               />
               {report.performance.ungradedEssayCount ? (
-                <Text className="mt-2 text-sm text-orange-700">
+                <Text variant="label" className="font-normal mt-2 text-orange-700">
                   {report.performance.ungradedEssayCount} câu tự luận chưa được
                   chấm.
                 </Text>
               ) : null}
-              <Text className="mt-3 text-xs leading-5 text-subtle">
+              <Text variant="caption" className="mt-3 text-subtle">
                 {report.aiStatus === "READY"
                   ? "Phân tích bằng AI"
                   : report.aiStatus === "SKIPPED_NO_MATERIAL"
@@ -140,7 +140,7 @@ export function StudyAnalysisScreen({
             </AppCard>
             {report.topicPerformance.map((topic, i) => (
               <AppCard key={topic.objectiveId ?? i} className="p-5">
-                <Text className="text-base font-bold text-ink">
+                <Text variant="body" className="font-bold text-ink">
                   {topic.topicName}
                 </Text>
                 <LabelValue
@@ -152,10 +152,10 @@ export function StudyAnalysisScreen({
             ))}
             {report.learningProfile?.map((profile, i) => (
               <AppCard key={profile.objectiveId ?? i} className="p-5">
-                <Text className="text-base font-bold text-ink">
+                <Text variant="body" className="font-bold text-ink">
                   {profile.topicName}
                 </Text>
-                <Text className="mt-2 text-sm leading-6 text-muted">
+                <Text variant="label" className="font-normal mt-2 text-muted">
                   {profile.recommendation}
                 </Text>
                 <LabelValue
@@ -206,24 +206,24 @@ export function StudyAnalysisScreen({
         {report && tab === "theory" ? (
           <>
             {!report.weakAreas.length ? (
-              <Text className="text-sm text-muted">
+              <Text variant="label" className="font-normal text-muted">
                 Chưa có nội dung cần củng cố được xác định.
               </Text>
             ) : null}
             {report.weakAreas.map((area) => (
               <AppCard key={area.id} className="p-5">
-                <Text className="text-xs font-bold text-brand-700">
+                <Text variant="caption" className="font-bold text-brand-700">
                   {sourceLabels[area.sourceType]} · Sai {area.missedCount}/
                   {area.totalQuestions}
                 </Text>
-                <Text className="mt-2 text-lg font-bold text-ink">
+                <Text variant="heading" className="mt-2 font-bold text-ink">
                   {area.topicName}
                 </Text>
-                <Text className="mt-3 text-sm leading-7 text-muted">
+                <Text variant="label" className="font-normal mt-3 text-muted">
                   {area.diagnosis}
                 </Text>
                 {report.reviewStates?.[`AREA:${area.id}:DIAGNOSIS`] ? (
-                  <Text className="mt-2 text-xs font-bold text-brand-700">
+                  <Text variant="caption" className="mt-2 font-bold text-brand-700">
                     Giáo viên:{" "}
                     {
                       (
@@ -239,7 +239,7 @@ export function StudyAnalysisScreen({
                     }
                   </Text>
                 ) : null}
-                <Text className="mt-4 text-sm leading-7 text-ink">
+                <Text variant="label" className="font-normal mt-4 text-ink">
                   {area.reviewSummary}
                 </Text>
                 <FeedbackForm
@@ -248,12 +248,12 @@ export function StudyAnalysisScreen({
                   label="Phản hồi gợi ý ôn tập"
                 />
                 {area.keyPoints.map((point, i) => (
-                  <Text key={i} className="mt-2 text-sm leading-6 text-muted">
+                  <Text key={i} variant="label" className="font-normal mt-2 text-muted">
                     • {point}
                   </Text>
                 ))}
                 {area.sourceReferences.map((source, i) => (
-                  <Text key={i} className="mt-3 text-xs text-subtle">
+                  <Text key={i} variant="caption" className="mt-3 text-subtle">
                     Nguồn: {source.documentName}, trang {source.page}
                   </Text>
                 ))}
@@ -266,17 +266,17 @@ export function StudyAnalysisScreen({
             ))}
             {report.learningPath.steps.map((step) => (
               <AppCard key={`${step.order}-${step.topicName}`} className="p-5">
-                <Text className="text-xs font-bold text-brand-700">
+                <Text variant="caption" className="font-bold text-brand-700">
                   Bước {step.order} · {step.durationMinutes} phút
                 </Text>
-                <Text className="mt-2 text-lg font-bold text-ink">
+                <Text variant="heading" className="mt-2 font-bold text-ink">
                   {step.title}
                 </Text>
-                <Text className="mt-2 text-sm leading-6 text-muted">
+                <Text variant="label" className="font-normal mt-2 text-muted">
                   {step.objective}
                 </Text>
                 {step.activities.map((item, i) => (
-                  <Text key={i} className="mt-2 text-sm leading-6 text-ink">
+                  <Text key={i} variant="label" className="font-normal mt-2 text-ink">
                     • {item}
                   </Text>
                 ))}
@@ -297,10 +297,10 @@ export function StudyAnalysisScreen({
           <>
             {analysis?.practiceSet ? (
               <AppCard className="p-5">
-                <Text className="text-lg font-bold text-ink">
+                <Text variant="heading" className="font-bold text-ink">
                   Luyện tập thích ứng
                 </Text>
-                <Text className="mt-2 text-sm leading-6 text-muted">
+                <Text variant="label" className="font-normal mt-2 text-muted">
                   {analysis.practiceSet.totalQuestions} câu ·{" "}
                   {analysis.practiceSet.status === "SUBMITTED"
                     ? `Kết quả gần nhất: ${analysis.practiceSet.score ?? "—"}%`
@@ -319,17 +319,17 @@ export function StudyAnalysisScreen({
                 />
               </AppCard>
             ) : (
-              <Text className="text-sm text-muted">
+              <Text variant="label" className="font-normal text-muted">
                 Chưa có bài luyện cho phân tích này.
               </Text>
             )}
             <DataState state={plans}>
               {relevantPlans.map((plan) => (
                 <AppCard key={plan.id} className="p-5">
-                  <Text className="text-base font-bold text-ink">
+                  <Text variant="body" className="font-bold text-ink">
                     {plan.title}
                   </Text>
-                  <Text className="mt-2 text-sm text-muted">
+                  <Text variant="label" className="font-normal mt-2 text-muted">
                     {plan.summary}
                   </Text>
                   <AppButton
@@ -351,37 +351,37 @@ export function StudyAnalysisScreen({
               <>
                 {activity.data.activityReview?.comment ? (
                   <AppCard className="p-5">
-                    <Text className="text-lg font-bold text-ink">
+                    <Text variant="heading" className="font-bold text-ink">
                       Nhận xét quá trình học
                     </Text>
                     {studyActivityReviewSections(
                       activity.data.activityReview.comment,
                     ).map((section) => (
                       <View key={section.label} className="mt-3">
-                        <Text className={`text-sm font-bold ${section.tone}`}>
+                        <Text variant="label" className={`font-bold ${section.tone}`}>
                           {section.label}
                         </Text>
-                        <Text className="mt-1 text-sm leading-7 text-muted">
+                        <Text variant="label" className="font-normal mt-1 text-muted">
                           {section.content}
                         </Text>
                       </View>
                     ))}
                   </AppCard>
                 ) : null}
-                <Text className="text-lg font-bold text-ink">
+                <Text variant="heading" className="font-bold text-ink">
                   Lịch sử luyện tập
                 </Text>
                 {activity.data.practice.map((item) => (
                   <AppCard key={item.id} className="p-5">
-                    <Text className="text-base font-bold text-ink">
+                    <Text variant="body" className="font-bold text-ink">
                       Lượt {item.attemptNumber} ·{" "}
                       {item.status === "SUBMITTED" ? "Đã nộp" : "Chưa nộp"}
                     </Text>
-                    <Text className="mt-2 text-sm text-muted">
+                    <Text variant="label" className="font-normal mt-2 text-muted">
                       {item.correctCount}/{item.totalQuestions} câu đúng ·{" "}
                       {item.durationSeconds} giây
                     </Text>
-                    <Text className="mt-2 text-xs text-muted">
+                    <Text variant="caption" className="mt-2 text-muted">
                       {dateLabel(item.submittedAt)} ·{" "}
                       {item.assistance === "SYSTEM_HINTS_USED"
                         ? "Có dùng gợi ý"
@@ -402,15 +402,15 @@ export function StudyAnalysisScreen({
                     ) : null}
                   </AppCard>
                 ))}
-                <Text className="text-lg font-bold text-ink">
+                <Text variant="heading" className="font-bold text-ink">
                   Học liệu đã mở
                 </Text>
                 {activity.data.materialViews.map((view) => (
                   <AppCard key={view.id} className="p-4">
-                    <Text className="text-sm font-bold text-ink">
+                    <Text variant="label" className="font-bold text-ink">
                       {view.materialName}
                     </Text>
-                    <Text className="mt-2 text-xs text-muted">
+                    <Text variant="caption" className="mt-2 text-muted">
                       {dateLabel(view.openedAt)} · {view.activeSeconds} giây
                       được ghi nhận
                     </Text>
@@ -418,13 +418,13 @@ export function StudyAnalysisScreen({
                 ))}
                 {activity.data.analysisHistory?.map((item) => (
                   <AppCard key={item.id} className="p-4">
-                    <Text className="text-sm font-bold text-ink">
+                    <Text variant="label" className="font-bold text-ink">
                       {item.examTitle}
                     </Text>
-                    <Text className="mt-2 text-xs text-muted">
+                    <Text variant="caption" className="mt-2 text-muted">
                       {dateLabel(item.generatedAt)}
                     </Text>
-                    <Text className="mt-2 text-sm leading-6 text-muted">
+                    <Text variant="label" className="font-normal mt-2 text-muted">
                       {item.summary}
                     </Text>
                   </AppCard>

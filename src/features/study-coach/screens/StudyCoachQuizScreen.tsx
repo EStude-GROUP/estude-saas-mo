@@ -238,7 +238,7 @@ export function StudyCoachQuizScreen({
       {onBack ? (
         <AppButton label="← Study Coach" variant="ghost" onPress={onBack} />
       ) : null}
-      <Text className="mt-4 text-3xl font-bold text-ink">Quiz lý thuyết</Text>
+      <Text variant="display" className="mt-4 font-bold text-ink">Quiz lý thuyết</Text>
       <ErrorNotice message={action.error ?? loadError} />
       {loading && !state ? (
         <ScreenState loading />
@@ -247,7 +247,7 @@ export function StudyCoachQuizScreen({
           {loadError ? (
             <AppButton label="Thử tải lại" onPress={() => void load()} />
           ) : null}
-          <Text className="text-lg font-bold text-ink">Chọn bài luyện</Text>
+          <Text variant="heading" className="font-bold text-ink">Chọn bài luyện</Text>
           {quizzes.map((item) => (
             <Pressable
               key={item.id}
@@ -258,12 +258,12 @@ export function StudyCoachQuizScreen({
               }}
             >
               <AppCard className="p-5">
-                <Text className="text-lg font-bold text-ink">{item.title}</Text>
-                <Text className="mt-2 text-sm text-muted">
+                <Text variant="heading" className="font-bold text-ink">{item.title}</Text>
+                <Text variant="label" className="font-normal mt-2 text-muted">
                   {item.document.name} · {item.availableQuestionCount} câu
                 </Text>
                 {item.activeAttemptId ? (
-                  <Text className="mt-2 font-bold text-amber-700">
+                  <Text variant="label" className="mt-2 font-bold text-amber-700">
                     Có bài đang làm · Tiếp tục →
                   </Text>
                 ) : null}
@@ -276,7 +276,7 @@ export function StudyCoachQuizScreen({
               message="Tải tài liệu Study Coach và xử lý để tạo câu hỏi."
             />
           ) : null}
-          <Text className="mt-5 text-lg font-bold text-ink">
+          <Text variant="heading" className="mt-5 font-bold text-ink">
             Lịch sử làm bài
           </Text>
           {history.map((item) => (
@@ -297,7 +297,7 @@ export function StudyCoachQuizScreen({
               }
             >
               <AppCard className="p-4">
-                <Text className="font-bold text-ink">{item.title}</Text>
+                <Text variant="label" className="font-bold text-ink">{item.title}</Text>
                 <LabelValue
                   label="Kết quả"
                   value={`${item.correctCount}/${item.totalQuestions} · ${item.percentage}%`}
@@ -314,7 +314,7 @@ export function StudyCoachQuizScreen({
             </Pressable>
           ))}
           {!history.length ? (
-            <Text className="text-sm text-muted">
+            <Text variant="label" className="font-normal text-muted">
               Chưa có bài luyện đã nộp.
             </Text>
           ) : null}
@@ -327,8 +327,8 @@ export function StudyCoachQuizScreen({
             variant="ghost"
             onPress={hub}
           />
-          <Text className="text-xl font-bold text-ink">{quiz.title}</Text>
-          <Text className="text-sm leading-6 text-muted">
+          <Text variant="heading" className="font-bold text-ink">{quiz.title}</Text>
+          <Text variant="label" className="font-normal text-muted">
             {quiz.description || quiz.document.name} · Tối đa{" "}
             {Math.min(30, quiz.availableQuestionCount)} câu
           </Text>
@@ -356,7 +356,7 @@ export function StudyCoachQuizScreen({
       ) : null}
       {active && question ? (
         <View className="mt-5 gap-4">
-          <Text className="font-bold text-muted">
+          <Text variant="label" className="font-bold text-muted">
             Câu {index + 1}/{active.totalQuestions} · {active.answeredCount} đã
             trả lời · {flags.length} đánh dấu
           </Text>
@@ -371,7 +371,7 @@ export function StudyCoachQuizScreen({
                 className={`size-11 items-center justify-center rounded-xl ${i === index ? "bg-brand-600" : active.answers.some((entry) => entry.questionId === item.questionId) ? "bg-emerald-100" : "bg-white"}`}
               >
                 <Text
-                  className={`font-bold ${i === index ? "text-white" : "text-ink"}`}
+                  variant="label" className={`font-bold ${i === index ? "text-white" : "text-ink"}`}
                 >
                   {i + 1}
                   {flags.includes(item.questionId) ? "•" : ""}
@@ -389,7 +389,7 @@ export function StudyCoachQuizScreen({
               variant="ghost"
               onPress={toggleFlag}
             />
-            <Text className="text-xl font-bold leading-8 text-ink">
+            <Text variant="heading" className="font-bold text-ink">
               {question.content}
             </Text>
             {question.type === "FILL_BLANK" ? (
@@ -448,7 +448,7 @@ export function StudyCoachQuizScreen({
                     }}
                     className={`min-h-14 rounded-2xl border p-4 ${checked ? "border-brand-500 bg-brand-50" : "border-line bg-white"}`}
                   >
-                    <Text className="text-base text-ink">
+                    <Text variant="body" className="text-ink">
                       {option.label}. {option.text}
                     </Text>
                   </Pressable>
@@ -456,7 +456,7 @@ export function StudyCoachQuizScreen({
               })
             )}
             {answer ? (
-              <Text className="font-semibold text-emerald-700">
+              <Text variant="label" className="font-semibold text-emerald-700">
                 Đã lưu câu trả lời
               </Text>
             ) : (
@@ -531,7 +531,7 @@ export function StudyCoachQuizScreen({
       {state?.status === "SUBMITTED" ? (
         <View className="mt-5 gap-4">
           <AppCard className="p-5">
-            <Text className="text-xl font-bold text-ink">{state.title}</Text>
+            <Text variant="heading" className="font-bold text-ink">{state.title}</Text>
             <Text className="mt-3 text-4xl font-bold text-brand-700">
               {state.correctCount}/{state.totalQuestions}
             </Text>
@@ -556,7 +556,7 @@ export function StudyCoachQuizScreen({
           {state.questions.map((item) => (
             <AppCard key={item.questionId} className="p-5">
               <Text
-                className={`text-sm font-bold ${item.isCorrect ? "text-emerald-700" : "text-rose-700"}`}
+                variant="label" className={`font-bold ${item.isCorrect ? "text-emerald-700" : "text-rose-700"}`}
               >
                 Câu {item.order} ·{" "}
                 {item.selectedOptionIndexes.length === 0 && !item.textAnswer
@@ -565,7 +565,7 @@ export function StudyCoachQuizScreen({
                     ? "Đúng"
                     : "Sai"}
               </Text>
-              <Text className="mt-2 text-base font-bold text-ink">
+              <Text variant="body" className="mt-2 font-bold text-ink">
                 {item.content}
               </Text>
               {item.type === "FILL_BLANK" ? (
@@ -583,7 +583,7 @@ export function StudyCoachQuizScreen({
                 item.options.map((option, i) => (
                   <Text
                     key={option.id}
-                    className={`mt-2 text-sm ${item.selectedOptionIndexes.includes(i) ? "font-bold text-brand-700" : "text-muted"}`}
+                    variant="label" className={`mt-2 ${item.selectedOptionIndexes.includes(i) ? "font-bold text-brand-700" : "text-muted"}`}
                   >
                     {option.label}. {option.text}
                     {item.selectedOptionIndexes.includes(i)

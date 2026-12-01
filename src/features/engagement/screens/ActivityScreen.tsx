@@ -1,7 +1,8 @@
 import { Alert } from "@/lib/alert";
+import { toast } from "@/lib/toast";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 import {
   AppText as Text,
   AppTextInput as TextInput,
@@ -114,12 +115,12 @@ function StudentActivity({
       }}
     >
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="flex-1 text-sm font-semibold text-muted">
+        <Text variant="label" className="flex-1 font-semibold text-muted">
           {feed.unreadCount} thông báo chưa đọc
         </Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Bộ lọc hoạt động" accessibilityState={{ expanded: showFilters }} onPress={() => setShowFilters((value) => !value)} className="min-h-11 flex-row items-center gap-2 rounded-full bg-white px-4">
-          <Feather name="sliders" size={16} color={colors.brand[700]} />
-          <Text className="text-sm font-bold text-brand-700">Bộ lọc{filter !== "all" || subject !== "all" || date ? " •" : ""}</Text>
+          <Icon name="sliders" size={16} color={colors.brand[700]} />
+          <Text variant="label" className="font-bold text-brand-700">Bộ lọc{filter !== "all" || subject !== "all" || date ? " •" : ""}</Text>
         </Pressable>
       </View>
       {showFilters ? (
@@ -258,7 +259,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
       setSessions((items) => [...items, created]);
       await loadSession(created.id);
     } catch (cause) {
-      Alert.alert(
+      toast.error(
         "Không thể tạo buổi",
         cause instanceof Error ? cause.message : "Vui lòng thử lại.",
       );
@@ -309,7 +310,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
         ],
       );
     } else
-      Alert.alert(
+      toast.error(
         "Không thể cập nhật",
         cause instanceof Error ? cause.message : "Vui lòng thử lại.",
       );
@@ -320,7 +321,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
     try {
       const records = changedMarks();
       if (!records.length) {
-        Alert.alert("Không có thay đổi");
+        toast.info("Không có thay đổi");
         return;
       }
       await learningApi.saveAttendanceMarks(
@@ -331,7 +332,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
         session.session.reopenedCount ? reason : undefined,
       );
       await loadSession(session.session.id);
-      Alert.alert("Đã lưu", "Các thay đổi đã được ghi nhận.");
+      toast.success("Đã lưu", "Các thay đổi đã được ghi nhận.");
     } catch (cause) {
       mutationError(cause);
     } finally {
@@ -363,7 +364,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
           : version,
       );
       await loadSession(session.session.id);
-      Alert.alert("Đã chốt", "Học sinh và phụ huynh có thể xem kết quả.");
+      toast.success("Đã chốt", "Học sinh và phụ huynh có thể xem kết quả.");
     } catch (cause) {
       mutationError(cause);
     } finally {
@@ -381,7 +382,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
         version,
       );
       await loadSession(session.session.id);
-      Alert.alert("Đã mở lại", "Khi sửa điểm danh, hãy giữ lý do điều chỉnh.");
+      toast.info("Đã mở lại", "Khi sửa điểm danh, hãy giữ lý do điều chỉnh.");
     } catch (cause) {
       mutationError(cause);
     } finally {
@@ -411,7 +412,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
                 message: message.trim(),
               })
               .then((result) => {
-                Alert.alert("Đã gửi", `${result.recipientCount} người nhận.`);
+                toast.success("Đã gửi", `${result.recipientCount} người nhận.`);
                 setTitle("");
                 setMessage("");
               })
@@ -475,7 +476,7 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
       {error ? (
         <Text
           accessibilityRole="alert"
-          className="mt-4 rounded-2xl bg-red-50 p-4 text-sm font-semibold text-red-700"
+          variant="label" className="mt-4 rounded-2xl bg-red-50 p-4 font-semibold text-red-700"
         >
           {error}
         </Text>
@@ -514,17 +515,17 @@ function TeacherActivity({ accessToken }: { accessToken: string }) {
               ) : null}
               {session ? (
                 <>
-                  <Text className="mt-4 text-sm font-semibold text-muted">
+                  <Text variant="label" className="mt-4 font-semibold text-muted">
                     Trạng thái: {session.session.status} · Chưa điểm danh:{" "}
                     {session.summary.NOT_MARKED}
                   </Text>
                   <View className="mt-3 gap-3">
                     {session.students.map((student) => (
                       <AppCard key={student.id} className="p-4">
-                        <Text className="font-bold text-ink">
+                        <Text variant="label" className="font-bold text-ink">
                           {student.fullName}
                         </Text>
-                        <Text className="mt-1 text-xs text-muted">
+                        <Text variant="caption" className="mt-1 text-muted">
                           {student.accountName} ·{" "}
                           {
                             attendanceLabels[
@@ -696,13 +697,13 @@ function ParentActivity({ accessToken }: { accessToken: string }) {
               data.upcomingExams.map((exam) => (
                 <AppCard key={exam.id} className="mb-3 p-5">
                   <View className="h-1 w-8 rounded-full bg-orange-400" />
-                  <Text className="mt-3 text-xs font-semibold text-muted">
+                  <Text variant="caption" className="mt-3 font-semibold text-muted">
                     {exam.subjectName} · {exam.className}
                   </Text>
-                  <Text className="mt-1 text-base font-extrabold text-ink">
+                  <Text variant="body" className="mt-1 font-extrabold text-ink">
                     {exam.title}
                   </Text>
-                  <Text className="mt-3 text-sm text-muted">
+                  <Text variant="label" className="font-normal mt-3 text-muted">
                     {new Date(exam.startsAt).toLocaleString("vi-VN")}
                   </Text>
                 </AppCard>
@@ -723,35 +724,35 @@ function AdminAutomaticNotifications() {
       <AppHeader eyebrow="Quản trị" title="Thông báo tính năng" />
       <AppCard className="mt-8 p-6">
         <View className="size-12 items-center justify-center rounded-2xl bg-emerald-50">
-          <Feather name="bell" size={22} color="#047857" />
+          <Icon name="bell" size={22} color="#047857" />
         </View>
-        <Text className="mt-5 text-xl font-extrabold text-ink">
+        <Text variant="heading" className="mt-5 font-extrabold text-ink">
           Đang gửi tự động
         </Text>
-        <Text className="mt-3 text-sm leading-6 text-muted">
+        <Text variant="label" className="font-normal mt-3 text-muted">
           Khi Admin thay đổi quyền tính năng, hệ thống tự so sánh cấu hình trước
           và sau rồi thông báo đến đúng tài khoản bị ảnh hưởng. Bạn không cần
           soạn broadcast thủ công.
         </Text>
         <View className="mt-5 flex-row items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3">
-          <Feather name="check-circle" size={18} color="#047857" />
-          <Text className="flex-1 text-sm font-bold text-emerald-700">
+          <Icon name="check-circle" size={18} color="#047857" />
+          <Text variant="label" className="flex-1 font-bold text-emerald-700">
             Áp dụng ngay sau khi lưu quyền thành công
           </Text>
         </View>
       </AppCard>
       <Section title="Nguyên tắc gửi">
         <AppCard className="p-5">
-          <Text className="text-sm font-bold text-ink">Đúng người nhận</Text>
-          <Text className="mt-2 text-sm leading-6 text-muted">
+          <Text variant="label" className="font-bold text-ink">Đúng người nhận</Text>
+          <Text variant="label" className="font-normal mt-2 text-muted">
             Tài khoản không thay đổi quyền sẽ không nhận thông báo thừa.
           </Text>
         </AppCard>
         <AppCard className="mt-3 p-5">
-          <Text className="text-sm font-bold text-ink">
+          <Text variant="label" className="font-bold text-ink">
             Không làm mất thay đổi
           </Text>
-          <Text className="mt-2 text-sm leading-6 text-muted">
+          <Text variant="label" className="font-normal mt-2 text-muted">
             Nếu kênh thông báo gặp lỗi, cấu hình quyền đã lưu vẫn được giữ và sự
             cố được ghi nhận phía máy chủ.
           </Text>
@@ -770,7 +771,7 @@ function Section({
 }) {
   return (
     <View className="mt-6">
-      <Text className="mb-3 text-xl font-extrabold text-ink">{title}</Text>
+      <Text variant="heading" className="mb-3 font-extrabold text-ink">{title}</Text>
       {children}
     </View>
   );
@@ -778,7 +779,7 @@ function Section({
 function Empty({ text }: { text: string }) {
   return (
     <AppCard className="p-4">
-      <Text className="text-center text-base leading-6 text-muted">{text}</Text>
+      <Text variant="body" className="text-center text-muted">{text}</Text>
     </AppCard>
   );
 }
@@ -799,7 +800,7 @@ function Chip({
       className={`min-h-11 justify-center rounded-full px-4 ${active ? "bg-brand-600" : "bg-white"}`}
     >
       <Text
-        className={`text-sm font-bold ${active ? "text-white" : "text-muted"}`}
+        variant="label" className={`font-bold ${active ? "text-white" : "text-muted"}`}
       >
         {label}
       </Text>
@@ -821,7 +822,7 @@ function ModeButton({
       className={`h-11 flex-1 items-center justify-center rounded-[20px] ${active ? "bg-brand-600" : "bg-transparent"}`}
     >
       <Text
-        className={`text-sm font-bold ${active ? "text-white" : "text-muted"}`}
+        variant="label" className={`font-bold ${active ? "text-white" : "text-muted"}`}
       >
         {label}
       </Text>
@@ -837,7 +838,7 @@ function MessageInput({
 }) {
   return (
     <View className="gap-2">
-      <Text className="text-sm font-semibold text-ink">Nội dung</Text>
+      <Text variant="label" className="font-semibold text-ink">Nội dung</Text>
       <TextInput
         multiline
         textAlignVertical="top"
@@ -845,7 +846,7 @@ function MessageInput({
         onChangeText={onChange}
         placeholder="Nhập nội dung rõ ràng..."
         placeholderTextColor={colors.subtle}
-        className="min-h-36 rounded-[28px] bg-white p-4 text-base leading-6 text-ink shadow-sm"
+        variant="body" className="min-h-36 rounded-[28px] bg-white p-4 text-ink shadow-sm"
       />
     </View>
   );
@@ -857,7 +858,7 @@ function AttendanceCard({ item }: { item: AttendanceRecord }) {
       <View
         className={`size-11 items-center justify-center rounded-full ${present ? "bg-emerald-50" : item.status === "ABSENT" ? "bg-red-50" : "bg-amber-50"}`}
       >
-        <Feather
+        <Icon
           name={present ? "check" : item.status === "ABSENT" ? "x" : "clock"}
           size={20}
           color={
@@ -870,11 +871,11 @@ function AttendanceCard({ item }: { item: AttendanceRecord }) {
         />
       </View>
       <View className="ml-3 flex-1">
-        <Text className="mb-1 text-xs font-semibold text-muted">Điểm danh</Text>
-        <Text className="text-base font-bold text-ink">
+        <Text variant="caption" className="mb-1 font-semibold text-muted">Điểm danh</Text>
+        <Text variant="body" className="font-bold text-ink">
           {item.studentName || item.subject?.name || "Điểm danh"}
         </Text>
-        <Text className="mt-1 text-sm text-muted">
+        <Text variant="label" className="font-normal mt-1 text-muted">
           {attendanceLabels[item.status]} ·{" "}
           {new Date(item.sessionDate).toLocaleDateString("vi-VN", {
             timeZone: "UTC",
@@ -882,7 +883,7 @@ function AttendanceCard({ item }: { item: AttendanceRecord }) {
           {item.startTime ? ` · ${item.startTime}` : ""}
         </Text>
         {item.note ? (
-          <Text className="mt-1 text-xs text-muted">{item.note}</Text>
+          <Text variant="caption" className="mt-1 text-muted">{item.note}</Text>
         ) : null}
       </View>
     </AppCard>
@@ -902,14 +903,14 @@ function NotificationCard({
           <View
             className={`size-2 rounded-full ${item.readAt ? "bg-slate-300" : "bg-brand-500"}`}
           />
-          <Text className="ml-2 flex-1 text-base font-extrabold text-ink">
+          <Text variant="body" className="ml-2 flex-1 font-extrabold text-ink">
             {item.title}
           </Text>
         </View>
-        <Text className="mt-2 text-base leading-6 text-muted">
+        <Text variant="body" className="mt-2 text-muted">
           {item.message}
         </Text>
-        <Text className="mt-2 text-sm font-semibold text-brand-700">
+        <Text variant="label" className="mt-2 font-semibold text-brand-700">
           {item.senderName} · {new Date(item.createdAt).toLocaleString("vi-VN")}
         </Text>
       </AppCard>

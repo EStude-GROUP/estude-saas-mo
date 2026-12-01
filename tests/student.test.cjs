@@ -5,13 +5,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 // Exercise the real TypeScript modules with only native runtime dependencies replaced.
-function sandbox() {
+function sandbox(settings = {}) {
   const cache = new Map(); const storage = new Map();
   const context = { fetch: async () => { throw new Error('Set fetch per test'); }, FormData, Response, URL, URLSearchParams, AbortController, setTimeout, clearTimeout, __DEV__: false,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val), removeItem: key => storage.delete(key) } };
   context.globalThis = context;
   function load(name) {
-    if (name === '@/config/env') return { env: { apiUrl: 'https://api.test/api/v1' } };
+    if (name === '@/config/env') return { env: settings.env ?? { apiUrl: 'https://api.test/api/v1', schoolDirectoryUrl: 'https://directory.test/api/v1' } };
     if (name === 'react-native') return { Platform: { OS: 'web' } };
     if (name === 'expo-file-system') return {};
     if (name === 'expo-print' || name === 'expo-sharing') return {};
@@ -112,7 +112,7 @@ test('exam drafts are isolated by user/attempt, restored after reopening, and re
   const { load, storage } = sandbox(); const drafts = load('@/lib/exam-draft'); const answer = { questionId: 'q', selectedOptionIds: ['a'], essayText: '', flagged: true };
   drafts.writeExamDraft('student-1', 'attempt', [answer]); assert.equal((await drafts.readExamDraft('student-1', 'attempt'))[0].flagged, true);
   assert.equal((await drafts.readExamDraft('student-2', 'attempt')).length, 0); assert.equal((await drafts.readExamDraft('student-1', 'other')).length, 0);
-  storage.set('estude.exam.student-1.attempt', JSON.stringify([{ ...answer, selectedOptionIds: [9] }])); assert.equal((await drafts.readExamDraft('student-1', 'attempt')).length, 0);
+  storage.set('estude.exam.' + encodeURIComponent('https://api.test/api/v1') + '.student-1.attempt', JSON.stringify([{ ...answer, selectedOptionIds: [9] }])); assert.equal((await drafts.readExamDraft('student-1', 'attempt')).length, 0);
   drafts.writeExamDraft('student-1', 'attempt', [answer]); drafts.clearExamDraft('student-1', 'attempt'); assert.equal((await drafts.readExamDraft('student-1', 'attempt')).length, 0);
 });
 test('chat retries use valid stable ids, message history merges deterministically, and attachment limits match server', () => {
@@ -134,7 +134,7 @@ test("mobile login always uses the student portal and only accepts student accou
   const auth = load("@/features/auth/api/auth-api").authApi;
   let role = "STUDENT";
   context.fetch = async (url, options) => {
-    assert.equal(new URL(url).pathname, "/api/v1/auth/student/login");
+    assert.equal(new URL(url).pathname, "/api/v1/auth/student/mobile/login");
     assert.equal(options.method, "POST");
     assert.deepEqual(JSON.parse(options.body), { accountName: "student.test", password: "Strong@123" });
     return response({ accessToken: "test-token", user: { role } });
@@ -686,4 +686,115 @@ test("reminders respect unread/session dismissal and notification actions stay i
     "e",
   );
   assert.equal(route({ actionUrl: "/teacher/exams/e" }), null);
+});
+
+test('school discovery searches the public directory without session credentials', async () => {
+  const { context, load } = sandbox();
+  const schools = load('@/features/auth/api/school-api').schoolApi;
+  context.fetch = async (url, options) => {
+    assert.equal(new URL(url).host, 'directory.test');
+    assert.equal(new URL(url).pathname, '/api/v1/public/schools');
+    assert.equal(new URL(url).searchParams.get('q'), 'Lê Quý Đôn');
+    assert.equal(new URL(url).searchParams.get('offset'), '20');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.headers.Authorization, undefined);
+    return response({ items: [{ id: 'school-a', slug: 'lequydon', name: 'Lê Quý Đôn', portalUrl: 'https://student-lequydon.estude.io.vn' }], hasMore: false, nextOffset: null });
+  };
+  const result = await schools.search(' Lê Quý Đôn ', 20);
+  assert.equal(result.items[0].id, 'school-a');
+});
+
+test('a school must resolve to the same tenant and student portal before use', async () => {
+  const { context, load } = sandbox();
+  const { schoolApi, readSavedSchool } = load('@/features/auth/api/school-api');
+  const school = { id: 'school-a', slug: 'alpha', name: 'Alpha', portalUrl: 'https://student-alpha.estude.io.vn' };
+  let tenant = { id: 'school-a', slug: 'alpha', name: 'Trường Alpha', portal: 'student' };
+  context.fetch = async (url, options) => {
+    assert.equal(url, 'https://student-alpha.estude.io.vn/api/v1/tenant');
+    assert.equal(options.credentials, 'omit');
+    return response(tenant);
+  };
+  assert.equal((await schoolApi.verify(school)).name, 'Trường Alpha');
+  for (const change of [{ id: 'school-b' }, { slug: 'beta' }, { portal: 'teacher' }]) {
+    const original = tenant; tenant = { ...tenant, ...change };
+    await assert.rejects(schoolApi.verify(school), error => error.status === 409);
+    tenant = original;
+  }
+  for (const portalUrl of ['http://student-alpha.estude.io.vn', 'https://admin-alpha.estude.io.vn', 'https://student.alpha.estude.io.vn', 'https://user:pass@student-alpha.estude.io.vn', 'https://student-alpha.estude.io.vn/path', 'javascript:alert(1)']) {
+    assert.equal(readSavedSchool(JSON.stringify({ ...school, portalUrl })), null);
+  }
+  assert.equal(readSavedSchool('not json'), null);
+});
+
+test('tenant requests are blocked before selection and stale responses cannot cross school changes', async () => {
+  const env = { apiUrl: '' };
+  const { context, load } = sandbox({ env });
+  const api = load('@/lib/api-client'); let calls = 0; let finish;
+  context.fetch = async () => { calls++; return new Promise(resolve => { finish = resolve; }); };
+  await assert.rejects(api.apiRequest('/auth/student/mobile/login'), error => error.status === 400);
+  assert.equal(calls, 0);
+  env.apiUrl = 'https://student-a.estude.io.vn/api/v1';
+  api.configureApiSession('school-a-token', null, null);
+  const pending = api.apiRequest('/auth/me', { accessToken: 'school-a-token' });
+  api.configureApiSession(null, null, null);
+  env.apiUrl = 'https://student-b.estude.io.vn/api/v1';
+  finish(response({ id: 'school-a-user' }));
+  await assert.rejects(pending, error => error.status === 401);
+  await assert.rejects(api.apiRequest('/auth/me', { accessToken: 'school-a-token' }), error => error.status === 401);
+  assert.equal(calls, 1);
+});
+
+test('mobile refresh sends rotating credentials to the selected school without browser cookies', async () => {
+  const { context, load } = sandbox();
+  context.fetch = async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/v1/auth/student/mobile/refresh-token');
+    assert.equal(options.credentials, 'omit');
+    assert.deepEqual(JSON.parse(options.body), { refreshToken: 'refresh-a' });
+    return response({ accessToken: 'fresh', refreshToken: 'refresh-b' });
+  };
+  const session = await load('@/features/auth/api/auth-api').authApi.refresh('student', 'refresh-a');
+  assert.equal(session.refreshToken, 'refresh-b');
+});
+
+test('saved learning state and exam drafts stay isolated even when schools use the same user ids', async () => {
+  const env = { apiUrl: 'https://student-a.estude.io.vn/api/v1' };
+  const { load } = sandbox({ env });
+  const drafts = load('@/lib/exam-draft');
+  const learning = load('@/lib/learning-storage');
+  const answers = [{ questionId: 'q', selectedOptionIds: ['a'], essayText: '', flagged: false }];
+  drafts.writeExamDraft('student', 'attempt', answers);
+  learning.saveLearningState('student.plan', { reviewed: true });
+  env.apiUrl = 'https://student-b.estude.io.vn/api/v1';
+  assert.equal((await drafts.readExamDraft('student', 'attempt')).length, 0);
+  assert.equal(await learning.readLearningState('student.plan'), null);
+  env.apiUrl = 'https://student-a.estude.io.vn/api/v1';
+  assert.equal((await drafts.readExamDraft('student', 'attempt')).length, 1);
+  assert.equal((await learning.readLearningState('student.plan')).reviewed, true);
+});
+
+test('school verification keeps authoritative branding and scopes uploaded logos to the selected portal', async () => {
+  const { context, load } = sandbox();
+  const school = { id: 'school-a', slug: 'alpha', name: 'Alpha', portalUrl: 'https://student-alpha.estude.io.vn' };
+  let branding = { displayName: 'Trường Alpha', primaryColor: '#36cec4', revision: 4, logoUrl: '/api/v1/tenant/logo?revision=4' };
+  context.fetch = async () => response({ ...school, portal: 'student', branding });
+  const schoolApi = load('@/features/auth/api/school-api').schoolApi;
+  const verified = await schoolApi.verify(school);
+  assert.equal(verified.branding.displayName, 'Trường Alpha');
+  assert.equal(verified.branding.primaryColor, '#36cec4');
+  assert.equal(verified.branding.logoUrl, school.portalUrl + '/api/v1/tenant/logo?revision=4');
+  branding = { ...branding, logoUrl: 'https://untrusted.test/logo.png' };
+  assert.equal((await schoolApi.verify(school)).branding.logoUrl, null);
+});
+
+test('school palettes use configured colors, readable button text and safe defaults', () => {
+  const { schoolPalette, schoolDisplayName } = sandbox().load('@/theme/school-branding');
+  const school = { name: 'Registry name', branding: { displayName: 'School UI name', primaryColor: '#36cec4' } };
+  const theme = schoolPalette(school);
+  assert.equal(theme.primary, '#36cec4');
+  assert.equal(theme.variables['--color-brand-600'], '54 206 196');
+  assert.equal(theme.onPrimary, '#12233f');
+  assert.equal(schoolDisplayName(school), 'School UI name');
+  assert.equal(schoolPalette({ branding: { primaryColor: '#000000' } }).onPrimary, '#ffffff');
+  assert.equal(schoolPalette({ branding: { primaryColor: 'red; background: url(evil)' } }).primary, '#2269ef');
+  assert.equal(schoolDisplayName(null), 'EStude');
 });

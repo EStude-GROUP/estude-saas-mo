@@ -9,7 +9,7 @@ import {
 } from "@/features/student/components/StudentUI";
 import { Pressable, View } from "react-native";
 import { CourseContentScreen } from "./CourseContentScreen";
-import { Feather } from "@expo/vector-icons";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { AppText as Text } from "@/components/ui/Typography";
 
 import { AppHeader } from "@/components/layout/AppHeader";
@@ -149,7 +149,7 @@ function StudentCourses({
           </Pressable>
         ))}
         {!items.length ? (
-          <Text className="text-sm text-muted">Chưa có môn học phù hợp.</Text>
+          <Text variant="label" className="font-normal text-muted">Chưa có môn học phù hợp.</Text>
         ) : null}
       </StudentDataState>
     </StudentPage>
@@ -279,22 +279,22 @@ function StudentCourseCard({
       <View className={`absolute bottom-0 left-0 top-0 w-1 ${accent(index)}`} />
       <View className="flex-row items-start justify-between gap-3">
         <View className="min-w-0 flex-1">
-          <Text className="text-xs font-bold uppercase tracking-wider text-subtle">
+          <Text variant="caption" className="font-bold uppercase tracking-wider text-subtle">
             {course.subject.code}
           </Text>
-          <Text className="mt-1.5 text-lg font-extrabold text-ink">
+          <Text variant="heading" className="mt-1.5 font-extrabold text-ink">
             {getVietnameseSubjectName(course.subject)}
           </Text>
-          <Text className="mt-1.5 text-sm leading-5 text-muted">
+          <Text variant="label" className="font-normal mt-1.5 text-muted">
             {course.schoolClass.name} · {course.teacher.fullName}
           </Text>
         </View>
-        <Feather name="chevron-right" size={20} color={colors.subtle} />
+        <Icon name="chevron-right" size={20} color={colors.subtle} />
       </View>
       <DashedDivider />
       <View className="mt-2 flex-row items-center gap-2">
         <View className="size-2 rounded-full bg-emerald-400" />
-        <Text className="text-sm font-semibold text-muted">
+        <Text variant="label" className="font-semibold text-muted">
           Đang mở học liệu
         </Text>
       </View>
@@ -312,10 +312,10 @@ function TeacherClassCard({
   return (
     <AppCard className="overflow-hidden p-4">
       <View className={`absolute bottom-0 left-0 top-0 w-1 ${accent(index)}`} />
-      <Text className="text-xs font-bold uppercase tracking-wider text-subtle">
+      <Text variant="caption" className="font-bold uppercase tracking-wider text-subtle">
         {item.code}
       </Text>
-      <Text className="mt-1.5 text-lg font-extrabold text-ink">
+      <Text variant="heading" className="mt-1.5 font-extrabold text-ink">
         {item.name}
       </Text>
       <View className="mt-3 flex-row flex-wrap gap-x-5 gap-y-2">
@@ -330,7 +330,7 @@ function TeacherClassCard({
         {item.subjects.slice(0, 3).map((subject) => (
           <Text
             key={subject.id}
-            className="rounded-full bg-slate-50 px-3 py-1.5 text-sm font-semibold text-muted"
+            variant="label" className="rounded-full bg-slate-50 px-3 py-1.5 font-semibold text-muted"
           >
             {subject.code}
           </Text>
@@ -353,10 +353,10 @@ function SimpleCard({
     <AppCard className="flex-row items-center gap-3 overflow-hidden p-4">
       <View className={`h-12 w-1 rounded-full ${accent(index)}`} />
       <View className="flex-1">
-        <Text className="text-base font-bold text-ink">{title}</Text>
-        <Text className="mt-1 text-sm leading-5 text-muted">{subtitle}</Text>
+        <Text variant="body" className="font-bold text-ink">{title}</Text>
+        <Text variant="label" className="font-normal mt-1 text-muted">{subtitle}</Text>
       </View>
-      <Feather name="chevron-right" size={20} color={colors.subtle} />
+      <Icon name="chevron-right" size={20} color={colors.subtle} />
     </AppCard>
   );
 }
@@ -364,13 +364,13 @@ function Info({
   icon,
   label,
 }: {
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   label: string;
 }) {
   return (
     <View className="flex-row items-center gap-2">
-      <Feather name={icon} size={16} color={colors.muted} />
-      <Text className="text-sm text-muted">{label}</Text>
+      <Icon name={icon} size={16} color={colors.muted} />
+      <Text variant="label" className="font-normal text-muted">{label}</Text>
     </View>
   );
 }

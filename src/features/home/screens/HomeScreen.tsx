@@ -1,11 +1,19 @@
 import type { StudentNavigate } from "@/navigation/student-routes";
-import { AppButton } from "@/components/ui/AppButton";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  View,
+} from "react-native";
 import { AppText as Text } from "@/components/ui/Typography";
-import { Feather } from "@expo/vector-icons";
+import { Icon, type IconName } from "@/components/ui/Icon";
 
 import { AppHeader } from "@/components/layout/AppHeader";
-import { WeeklyCalendar } from "@/features/learning/components/WeeklyCalendar";
+import { HorizontalCarousel } from "@/components/ui/HorizontalCarousel";
+import { BrandLogo } from "@/components/brand/BrandLogo";
+import { useSchoolTheme } from "@/components/brand/SchoolTheme";
+import { WeekAgenda } from "@/features/learning/components/WeekAgenda";
 import { Screen } from "@/components/layout/Screen";
 import { AppCard } from "@/components/ui/AppCard";
 import { DashedDivider } from "@/components/ui/DashedDivider";
@@ -104,115 +112,91 @@ function StudentHome({
     .slice(0, 3);
   const recentNotifications = (notifications.data ?? []).slice(0, 3);
 
-  return (
-    <Screen scrollable className="pb-32 pt-4" scrollViewProps={{ nestedScrollEnabled: true }}>
-      <View className="w-full max-w-3xl self-center">
-        <AppHeader
-          onMenu={onOpenMenu}
-          eyebrow={greeting()}
-          title={user?.fullName ?? "Học sinh"}
-          subtitle={`Mã HS: ${user?.accountName ?? ""}`}
-          compactTitle
-          userName={user?.fullName}
-          imageUrl={user?.avatarUrl}
-          onNotification={onOpenNotifications}
-          unreadCount={unreadCount}
-          onAvatarPress={onOpenProfile}
-        />
+  const [refreshing, setRefreshing] = useState(false);
+  const [calendarKey, setCalendarKey] = useState(0);
+  async function refreshAll() {
+    setRefreshing(true);
+    setCalendarKey((key) => key + 1);
+    try {
+      await Promise.all([
+        exams.refresh(),
+        overview.refresh(),
+        notifications.refresh(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+  const recentResults = overview.data?.examResults.slice(0, 3) ?? [];
+  const { primary } = useSchoolTheme();
 
-        <View className="mt-6">
-          <WeeklyCalendar
-            accessToken={accessToken}
-            onOpenCalendar={onOpenCalendar}
-            onOpenEvent={(event) => {
-              if (onNavigate) {
-                onNavigate(
-                  event.type === "EXAM"
-                    ? { screen: "exam", examId: event.sourceId }
-                    : { screen: "assignment", assignmentId: event.sourceId },
-                );
-              } else onOpenCalendar();
-            }}
+  return (
+    <Screen
+      scrollable
+      className="pb-36 pt-4"
+      scrollViewProps={{
+        nestedScrollEnabled: true,
+        refreshControl: (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void refreshAll()}
+            tintColor={primary}
+            colors={[primary]}
+          />
+        ),
+      }}
+    >
+      {/* School-colour hero, full width behind the header. */}
+      <View
+        className={`-mx-5 -mt-4 overflow-hidden rounded-b-[32px] bg-brand-700 px-5 pt-5 ${onNavigate ? "pb-16" : "pb-8"}`}
+      >
+        <View
+          pointerEvents="none"
+          className="absolute -right-14 -top-20 size-56 rounded-full bg-brand-500"
+        />
+        <View
+          pointerEvents="none"
+          className="absolute -bottom-12 -left-10 size-32 rounded-full bg-brand-600"
+        />
+        <View className="w-full max-w-3xl self-center">
+          <View className="mb-5 flex-row items-center border-b border-white/15 pb-4">
+            <BrandLogo inverse />
+          </View>
+          <AppHeader
+            inverse
+            onMenu={onOpenMenu}
+            title={user?.fullName ?? "Học sinh"}
+            subtitle={`Mã HS: ${user?.accountName ?? ""}`}
+            compactTitle
+            userName={user?.fullName}
+            imageUrl={user?.avatarUrl}
+            onNotification={onOpenNotifications}
+            unreadCount={unreadCount}
+            onAvatarPress={onOpenProfile}
           />
         </View>
+      </View>
 
+      <View className="w-full max-w-3xl self-center">
         {onNavigate ? (
-          <View className="mt-6 gap-3">
-            <Text className="text-xl font-bold text-ink">
-              Không gian học tập
-            </Text>
-            <View className="flex-row flex-wrap gap-3">
-              {(
-                [
-                  { screen: "courses", label: "Môn học" },
-                  { screen: "assignments", label: "Bài tập" },
-                  { screen: "study-coach", label: "AI Study Coach" },
-                  { screen: "plans", label: "Lộ trình ôn tập" },
-                  { screen: "grades", label: "Sổ điểm" },
-                  { screen: "review", label: "Ôn tập bài thi" },
-                ] as const
-              ).map((item) => (
-                <Pressable
-                  key={item.screen}
-                  accessibilityRole="button"
-                  onPress={() => onNavigate({ screen: item.screen })}
-                  className="min-h-14 min-w-[46%] flex-1 justify-center rounded-2xl bg-white px-4"
-                >
-                  <Text className="font-bold text-brand-700">
-                    {item.label} →
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            {overview.data ? (
-              <AppCard className="p-4">
-                <Text className="font-bold text-ink">Kết quả gần đây</Text>
-                <Text className="mt-2 text-sm text-muted">
-                  {overview.data.examResults.length} kết quả bài thi
-                </Text>
-                {overview.data.examResults.slice(0, 3).map((result) => (
-                  <Pressable
-                    key={result.id}
-                    accessibilityRole="button"
-                    className="mt-3 py-2"
-                    onPress={() =>
-                      onNavigate({ screen: "attempt", attemptId: result.id })
-                    }
-                  >
-                    <Text className="font-semibold text-ink">
-                      {result.title}
-                    </Text>
-                    <Text className="mt-1 text-sm text-muted">
-                      {result.subjectName} ·{" "}
-                      {result.percentage == null
-                        ? "Chờ chấm điểm"
-                        : `${result.percentage}%`}
-                    </Text>
-                  </Pressable>
-                ))}
-              </AppCard>
-            ) : overview.error ? (
-              <InlineError
-                title="Chưa tải được kết quả"
-                message={overview.error}
-                onRetry={() => void overview.reload()}
+          <View
+            accessibilityLabel="Truy cập nhanh"
+            className="-mt-11 flex-row flex-wrap rounded-3xl border border-line bg-white px-2 py-3 shadow-lg"
+          >
+            {quickLinks.map((item) => (
+              <QuickLink
+                key={item.screen}
+                item={item}
+                onPress={() => onNavigate({ screen: item.screen })}
               />
-            ) : null}
-            <AppButton
-              label="Cập nhật thông tin"
-              variant="ghost"
-              onPress={() => {
-                void exams.refresh();
-                void overview.refresh();
-                void notifications.refresh();
-              }}
-            />
+            ))}
           </View>
         ) : null}
-        <View className="mt-7">
-          <SectionLabel
+
+        <View className="mt-8">
+          <SectionHeader
             title="Cần chú ý"
-            caption="Bài thi và thông báo mới nhất dành cho bạn"
+            caption="Bài thi sắp tới và thông báo mới nhất"
           />
           {exams.isLoading || notifications.isLoading ? (
             <InlineLoading />
@@ -225,7 +209,11 @@ function StudentHome({
             />
           ) : null}
           {notificationAction.error ? (
-            <Text accessibilityRole="alert" className="text-sm text-red-700">
+            <Text
+              accessibilityRole="alert"
+              variant="label"
+              className="mt-3 font-normal text-red-700"
+            >
               {notificationAction.error}
             </Text>
           ) : null}
@@ -249,12 +237,7 @@ function StudentHome({
             />
           ) : null}
           {upcomingExams.length || recentNotifications.length ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              className="-mx-5 mt-4"
-              contentContainerClassName="gap-3 px-5"
-            >
+            <HorizontalCarousel>
               {upcomingExams.map((exam) => (
                 <UpcomingExamCard
                   key={exam.id}
@@ -280,11 +263,178 @@ function StudentHome({
                   }}
                 />
               ))}
-            </ScrollView>
+            </HorizontalCarousel>
           ) : null}
         </View>
+
+        <View className="mt-8">
+          <WeekAgenda
+            refreshKey={calendarKey}
+            accessToken={accessToken}
+            onOpenCalendar={onOpenCalendar}
+            onOpenEvent={(event) => {
+              if (onNavigate) {
+                onNavigate(
+                  event.type === "EXAM"
+                    ? { screen: "exam", examId: event.sourceId }
+                    : { screen: "assignment", assignmentId: event.sourceId },
+                );
+              } else onOpenCalendar();
+            }}
+          />
+        </View>
+
+        {onNavigate ? (
+          <View className="mt-8">
+            <SectionHeader
+              title="Kết quả gần đây"
+              actionLabel={recentResults.length ? "Sổ điểm" : undefined}
+              onAction={() => onNavigate({ screen: "grades" })}
+            />
+            {overview.data ? (
+              recentResults.length ? (
+                <AppCard className="mt-3 px-4 py-1">
+                  {recentResults.map((result, index) => (
+                    <Pressable
+                      key={result.id}
+                      accessibilityRole="button"
+                      onPress={() =>
+                        onNavigate({ screen: "attempt", attemptId: result.id })
+                      }
+                      className={`flex-row items-center gap-3 py-3 ${index ? "border-t border-line" : ""}`}
+                    >
+                      <View className="flex-1">
+                        <Text
+                          variant="body"
+                          className="font-semibold text-ink"
+                          numberOfLines={1}
+                        >
+                          {result.title}
+                        </Text>
+                        <Text
+                          variant="caption"
+                          className="mt-0.5 text-muted"
+                          numberOfLines={1}
+                        >
+                          {result.subjectName}
+                        </Text>
+                      </View>
+                      <View
+                        className={`rounded-full px-3 py-1 ${result.percentage == null ? "bg-slate-100" : "bg-brand-50"}`}
+                      >
+                        <Text
+                          variant="caption"
+                          className={`font-bold ${result.percentage == null ? "text-muted" : "text-brand-700"}`}
+                        >
+                          {result.percentage == null
+                            ? "Chờ chấm"
+                            : `${result.percentage}%`}
+                        </Text>
+                      </View>
+                      <Icon
+                        name="chevron-right"
+                        size={18}
+                        color={colors.subtle}
+                      />
+                    </Pressable>
+                  ))}
+                </AppCard>
+              ) : (
+                <InlineState
+                  icon="award"
+                  title="Chưa có kết quả bài thi"
+                  message="Kết quả sẽ hiện ở đây sau khi bạn nộp bài và được chấm điểm."
+                />
+              )
+            ) : overview.error ? (
+              <InlineError
+                title="Chưa tải được kết quả"
+                message={overview.error}
+                onRetry={() => void overview.reload()}
+              />
+            ) : (
+              <InlineLoading />
+            )}
+          </View>
+        ) : null}
       </View>
     </Screen>
+  );
+}
+
+const quickLinks = [
+  { screen: "courses", label: "Môn học", icon: "book-open" },
+  { screen: "assignments", label: "Bài tập", icon: "file-text" },
+  { screen: "study-coach", label: "AI Coach", icon: "brain-circuit" },
+  { screen: "plans", label: "Lộ trình", icon: "list-checks" },
+  { screen: "grades", label: "Sổ điểm", icon: "bar-chart-2" },
+  { screen: "review", label: "Ôn bài thi", icon: "target" },
+] as const;
+
+function QuickLink({
+  item,
+  onPress,
+}: {
+  item: (typeof quickLinks)[number];
+  onPress: () => void;
+}) {
+  const { onPrimary } = useSchoolTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={item.label}
+      onPress={onPress}
+      style={{ width: "33.333%" }}
+      className="items-center gap-2 rounded-2xl px-1 py-3 active:bg-brand-50"
+    >
+      <View className="size-12 items-center justify-center rounded-2xl bg-brand-600 shadow-sm">
+        <Icon name={item.icon} size={22} color={onPrimary} />
+      </View>
+      <Text variant="label" className="text-center text-ink" numberOfLines={1}>
+        {item.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function SectionHeader({
+  title,
+  caption,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  caption?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const { primary } = useSchoolTheme();
+  return (
+    <View className="flex-row items-end justify-between gap-3">
+      <View className="flex-1">
+        <Text variant="heading" className="text-ink">
+          {title}
+        </Text>
+        {caption ? (
+          <Text variant="caption" className="mt-0.5 text-muted">
+            {caption}
+          </Text>
+        ) : null}
+      </View>
+      {actionLabel && onAction ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={onAction}
+          className="flex-row items-center gap-0.5 py-1"
+        >
+          <Text variant="label" className="text-brand-600">
+            {actionLabel}
+          </Text>
+          <Icon name="chevron-right" size={16} color={primary} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -296,35 +446,41 @@ function UpcomingExamCard({
   onPress: () => void;
 }) {
   const startsAt = new Date(exam.settings.startsAt);
+  const { primary } = useSchoolTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Mở bài thi ${exam.title}`}
       onPress={onPress}
     >
-      <AppCard className="w-80 max-w-[82vw] overflow-hidden p-4">
+      <AppCard className="min-h-[196px] w-80 max-w-[82vw] overflow-hidden p-4">
         <View className="absolute bottom-0 left-0 top-0 w-1.5 bg-brand-500" />
         <View className="flex-row items-center justify-between">
           <View className="size-10 items-center justify-center rounded-xl bg-brand-50">
-            <Feather name="edit-3" size={18} color={colors.brand[600]} />
+            <Icon name="edit-3" size={18} color={primary} />
           </View>
-          <Text className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+          <Text
+            variant="caption"
+            className="rounded-full bg-amber-50 px-3 py-1 font-bold text-amber-700"
+          >
             Bài thi
           </Text>
         </View>
         <Text
-          className="mt-4 text-base font-extrabold text-ink"
+          variant="body"
+          className="mt-4 font-extrabold text-ink"
           numberOfLines={1}
         >
           {exam.title}
         </Text>
         <Text
-          className="mt-1 text-sm font-semibold text-brand-700"
+          variant="label"
+          className="mt-1 font-semibold text-brand-700"
           numberOfLines={1}
         >
           {exam.subjectName} · {exam.className}
         </Text>
-        <Text className="mt-2 text-sm leading-5 text-muted">
+        <Text variant="label" className="font-normal mt-2 text-muted">
           {startsAt.toLocaleString("vi-VN", {
             weekday: "short",
             day: "2-digit",
@@ -346,33 +502,42 @@ function HomeNotificationCard({
   item: PortalNotification;
   onPress: () => void;
 }) {
+  const { primary } = useSchoolTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Mở thông báo ${item.title}`}
       onPress={onPress}
     >
-      <AppCard className="w-80 max-w-[82vw] p-4">
+      <AppCard className="min-h-[196px] w-80 max-w-[82vw] p-4">
         <View className="flex-row items-center justify-between">
-          <View className="size-10 items-center justify-center rounded-xl bg-violet-50">
-            <Feather name="bell" size={18} color="#7c3aed" />
+          <View className="size-10 items-center justify-center rounded-xl bg-brand-50">
+            <Icon name="bell" size={18} color={primary} />
           </View>
           {!item.readAt ? (
-            <Text className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+            <Text
+              variant="caption"
+              className="rounded-full bg-brand-50 px-3 py-1 font-bold text-brand-700"
+            >
               Mới
             </Text>
           ) : null}
         </View>
         <Text
-          className="mt-4 text-base font-extrabold text-ink"
+          variant="body"
+          className="mt-4 font-extrabold text-ink"
           numberOfLines={1}
         >
           {item.title}
         </Text>
-        <Text className="mt-1 text-sm leading-5 text-muted" numberOfLines={2}>
+        <Text
+          variant="label"
+          className="font-normal mt-1 text-muted"
+          numberOfLines={2}
+        >
           {item.message}
         </Text>
-        <Text className="mt-2 text-sm font-semibold text-brand-700">
+        <Text variant="label" className="mt-2 font-semibold text-brand-700">
           {item.senderName} · {formatRelativeTime(item.createdAt)}
         </Text>
       </AppCard>
@@ -381,12 +546,13 @@ function HomeNotificationCard({
 }
 
 function InlineLoading() {
+  const { primary } = useSchoolTheme();
   return (
     <AppCard className="mt-3 flex-row items-center gap-3 p-4">
       <View className="size-9 items-center justify-center rounded-xl bg-brand-50">
-        <ActivityIndicator size="small" color={colors.brand[600]} />
+        <ActivityIndicator size="small" color={primary} />
       </View>
-      <Text className="text-base font-semibold text-muted">
+      <Text variant="body" className="font-semibold text-muted">
         Đang tải thông tin quan trọng...
       </Text>
     </AppCard>
@@ -405,10 +571,14 @@ function InlineError({
   return (
     <AppCard className="mt-3 p-4">
       <View className="flex-row items-start gap-3">
-        <Feather name="wifi-off" size={19} color="#dc2626" />
+        <Icon name="wifi-off" size={19} color="#dc2626" />
         <View className="flex-1">
-          <Text className="text-base font-bold text-ink">{title}</Text>
-          <Text className="mt-1 text-sm leading-5 text-muted">{message}</Text>
+          <Text variant="body" className="font-bold text-ink">
+            {title}
+          </Text>
+          <Text variant="label" className="font-normal mt-1 text-muted">
+            {message}
+          </Text>
         </View>
       </View>
       <Pressable
@@ -416,7 +586,9 @@ function InlineError({
         onPress={onRetry}
         className="mt-3 min-h-11 items-center justify-center self-start rounded-xl bg-brand-50 px-4"
       >
-        <Text className="text-sm font-bold text-brand-700">Thử lại</Text>
+        <Text variant="label" className="font-bold text-brand-700">
+          Thử lại
+        </Text>
       </Pressable>
     </AppCard>
   );
@@ -427,18 +599,23 @@ function InlineState({
   title,
   message,
 }: {
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   title: string;
   message: string;
 }) {
+  const { primary } = useSchoolTheme();
   return (
     <AppCard className="mt-3 flex-row items-start gap-3 p-4">
       <View className="size-11 items-center justify-center rounded-xl bg-brand-50">
-        <Feather name={icon} size={20} color={colors.brand[600]} />
+        <Icon name={icon} size={20} color={primary} />
       </View>
       <View className="flex-1">
-        <Text className="text-base font-bold text-ink">{title}</Text>
-        <Text className="mt-1 text-sm leading-5 text-muted">{message}</Text>
+        <Text variant="body" className="font-bold text-ink">
+          {title}
+        </Text>
+        <Text variant="label" className="font-normal mt-1 text-muted">
+          {message}
+        </Text>
       </View>
     </AppCard>
   );
@@ -467,7 +644,7 @@ function StaffHome({
       />
       <View className="mt-8 flex-row items-center gap-2">
         <View className="h-1.5 w-6 rounded-full bg-orange-400" />
-        <Text className="text-xs font-semibold text-muted">
+        <Text variant="caption" className="font-semibold text-muted">
           Những việc cần ưu tiên được gom lại ở đây.
         </Text>
       </View>
@@ -512,14 +689,14 @@ function StaffHome({
                         className={`mt-1 size-2 rounded-full ${item.severity === "critical" ? "bg-red-400" : item.severity === "warning" ? "bg-orange-400" : "bg-brand-400"}`}
                       />
                       <View className="flex-1">
-                        <Text className="text-sm font-bold text-ink">
+                        <Text variant="label" className="font-bold text-ink">
                           {item.title}
                         </Text>
-                        <Text className="mt-1 text-xs leading-5 text-muted">
+                        <Text variant="caption" className="mt-1 text-muted">
                           {item.description}
                         </Text>
                       </View>
-                      <Text className="text-base font-extrabold text-ink">
+                      <Text variant="body" className="font-extrabold text-ink">
                         {item.count}
                       </Text>
                     </View>
@@ -577,10 +754,16 @@ function MetricRow({
     <AppCard className="flex-row items-center p-5">
       <View className={`h-12 w-1 rounded-full ${accentClass(index)}`} />
       <View className="ml-4 flex-1">
-        <Text className="text-sm font-semibold text-muted">{metric.label}</Text>
-        <Text className="mt-1 text-xs text-subtle">{metric.helper}</Text>
+        <Text variant="label" className="font-semibold text-muted">
+          {metric.label}
+        </Text>
+        <Text variant="caption" className="mt-1 text-subtle">
+          {metric.helper}
+        </Text>
       </View>
-      <Text className="text-2xl font-extrabold text-ink">{metric.value}</Text>
+      <Text variant="title" className="font-extrabold text-ink">
+        {metric.value}
+      </Text>
     </AppCard>
   );
 }
@@ -588,10 +771,15 @@ function MetricRow({
 function SectionLabel({ title, caption }: { title: string; caption: string }) {
   return (
     <View>
-      <Text className="text-xl font-extrabold tracking-tight text-ink">
+      <Text
+        variant="heading"
+        className="font-extrabold tracking-tight text-ink"
+      >
         {title}
       </Text>
-      <Text className="mt-1 text-sm leading-5 text-muted">{caption}</Text>
+      <Text variant="label" className="font-normal mt-1 text-muted">
+        {caption}
+      </Text>
     </View>
   );
 }

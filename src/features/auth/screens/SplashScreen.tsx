@@ -11,7 +11,7 @@ export function SplashScreen() {
       <ActivityIndicator size="small" color={colors.brand[600]} />
       <View className="absolute bottom-16 flex-row items-center gap-2">
         <View className="size-1.5 rounded-full bg-emerald-400" />
-        <Text className="text-xs font-medium text-muted">Đang sắp xếp không gian của bạn</Text>
+        <Text variant="caption" className="font-medium text-muted">Đang sắp xếp không gian của bạn</Text>
       </View>
     </View>
   );

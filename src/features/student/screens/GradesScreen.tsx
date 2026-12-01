@@ -100,14 +100,14 @@ export function GradesScreen({ onBack }: { onBack?: () => void }) {
             value={level ? levels[level.level] : "Chưa có"}
           />
           {level?.adjusted ? (
-            <Text className="text-xs text-muted">
+            <Text variant="caption" className="text-muted">
               Kết quả đã được điều chỉnh theo quy định.
             </Text>
           ) : null}
         </AppCard>
         {result?.subjects.map((subject) => (
           <AppCard key={subject.subjectId} className="p-5">
-            <Text className="text-lg font-bold text-ink">
+            <Text variant="heading" className="font-bold text-ink">
               {subject.subjectName}
             </Text>
             {termId === "all" ? (
@@ -121,7 +121,7 @@ export function GradesScreen({ onBack }: { onBack?: () => void }) {
               .sort((a, b) => a.displayOrder - b.displayOrder)
               .map((term) => (
                 <AppCard key={term.termId} className="mt-3 bg-slate-50 p-4">
-                  <Text className="text-sm font-bold text-brand-700">
+                  <Text variant="label" className="font-bold text-brand-700">
                     {data?.terms.find((item) => item.id === term.termId)
                       ?.name ?? "Học kỳ"}
                   </Text>
@@ -144,7 +144,7 @@ export function GradesScreen({ onBack }: { onBack?: () => void }) {
                     value={outcomeLabel(term.outcome)}
                   />
                   {term.comment ? (
-                    <Text className="mt-2 text-sm leading-6 text-muted">
+                    <Text variant="label" className="font-normal mt-2 text-muted">
                       Nhận xét: {term.comment}
                     </Text>
                   ) : null}
@@ -153,7 +153,7 @@ export function GradesScreen({ onBack }: { onBack?: () => void }) {
           </AppCard>
         ))}
         {!result?.subjects.length ? (
-          <Text className="text-sm text-muted">
+          <Text variant="label" className="font-normal text-muted">
             Chưa có bảng điểm cho lớp và năm học này.
           </Text>
         ) : null}

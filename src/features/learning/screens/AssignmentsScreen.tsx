@@ -90,10 +90,10 @@ export function AssignmentsScreen({
       <DataState state={state} empty={!rows.length}>
         {rows.map((row) => (
           <AppCard key={row.assignment.id} className="p-5">
-            <Text className="text-xs font-bold text-brand-700">
+            <Text variant="caption" className="font-bold text-brand-700">
               {assignmentStateLabels[row.state]}
             </Text>
-            <Text className="mt-2 text-lg font-extrabold text-ink">
+            <Text variant="heading" className="mt-2 font-extrabold text-ink">
               {row.assignment.title}
             </Text>
             <LabelValue
@@ -102,7 +102,7 @@ export function AssignmentsScreen({
             />
             <LabelValue label="Lần nộp" value={String(row.attempts.length)} />
             {row.attempts[0] ? (
-              <Text className="mt-2 text-sm text-muted">
+              <Text variant="label" className="font-normal mt-2 text-muted">
                 {row.attempts[0].isLate ? "Nộp trễ" : "Đúng hạn"} ·{" "}
                 {row.attempts[0].score == null
                   ? "Chưa công bố điểm"
@@ -266,7 +266,7 @@ export function AssignmentDetailScreen({
       {message ? (
         <Text
           accessibilityRole="alert"
-          className="rounded-xl bg-emerald-50 p-4 text-emerald-700"
+          variant="label" className="font-normal rounded-xl bg-emerald-50 p-4 text-emerald-700"
         >
           {message}
         </Text>
@@ -304,28 +304,28 @@ export function AssignmentDetailScreen({
                 }
               />
               {data.window === "NOT_OPEN" && !data.historyOnly ? (
-                <Text className="mt-4 text-amber-700">
+                <Text variant="label" className="font-normal mt-4 text-amber-700">
                   Bài tập chưa mở; hướng dẫn và nộp bài sẽ khả dụng từ thời điểm
                   mở nhận bài.
                 </Text>
               ) : (
                 <>
-                  <Text className="mt-4 text-sm leading-6 text-muted">
+                  <Text variant="label" className="font-normal mt-4 text-muted">
                     {data.assignment.description}
                   </Text>
-                  <Text className="mt-3 text-base leading-6 text-ink">
+                  <Text variant="body" className="mt-3 text-ink">
                     {data.assignment.instructions}
                   </Text>
                 </>
               )}
               {data.historyOnly ? (
-                <Text className="mt-4 text-sm text-amber-700">
+                <Text variant="label" className="font-normal mt-4 text-amber-700">
                   Chỉ xem lịch sử; bài nộp và kết quả cũ vẫn được giữ sau khi
                   chuyển lớp hoặc lưu trữ.
                 </Text>
               ) : null}
               {data.recipient.excusedAt ? (
-                <Text className="mt-4 text-sm text-emerald-700">
+                <Text variant="label" className="font-normal mt-4 text-emerald-700">
                   Được miễn: {data.recipient.excuseReason}. Không tính là thiếu
                   bài hoặc điểm 0.
                 </Text>
@@ -333,7 +333,7 @@ export function AssignmentDetailScreen({
             </AppCard>
             {canSubmit ? (
               <AppCard className="gap-4 p-5">
-                <Text className="text-lg font-extrabold text-ink">
+                <Text variant="heading" className="font-extrabold text-ink">
                   {data.attempts.length ? "Nộp lại bài tập" : "Nộp bài"}
                 </Text>
                 {data.assignment.submissionType !== "FILE" ? (
@@ -351,7 +351,7 @@ export function AssignmentDetailScreen({
                 ) : null}
                 {data.assignment.submissionType !== "TEXT" ? (
                   <>
-                    <Text className="text-xs text-muted">
+                    <Text variant="caption" className="text-muted">
                       Tối đa 5 file, 10 MB/file, tổng 25 MB.
                     </Text>
                     <AppButton
@@ -367,7 +367,7 @@ export function AssignmentDetailScreen({
                     key={file.id}
                     className="gap-2 rounded-xl bg-slate-50 p-3"
                   >
-                    <Text className="text-sm text-ink">
+                    <Text variant="label" className="font-normal text-ink">
                       {file.originalName} · Đã xác nhận upload
                     </Text>
                     <AppButton
@@ -383,7 +383,7 @@ export function AssignmentDetailScreen({
                   </View>
                 ))}
                 {data.window === "LATE" ? (
-                  <Text className="text-sm text-amber-700">
+                  <Text variant="label" className="font-normal text-amber-700">
                     Đã quá hạn đúng giờ; hệ thống còn nhận bài nộp trễ.
                   </Text>
                 ) : null}
@@ -393,36 +393,36 @@ export function AssignmentDetailScreen({
                   disabled={action.busy || (!text.trim() && !files.length)}
                   onPress={confirmSubmit}
                 />
-                <Text className="text-xs leading-5 text-muted">
+                <Text variant="caption" className="text-muted">
                   Thời điểm server xác nhận nộp quyết định đúng hạn hoặc trễ.
                   Bắt đầu upload không giữ chỗ trước hạn.
                 </Text>
               </AppCard>
             ) : (
-              <Text className="text-sm text-muted">
+              <Text variant="label" className="font-normal text-muted">
                 Hiện không thể nộp mới. Chưa nộp hoặc chưa chấm không đồng nghĩa
                 với điểm 0.
               </Text>
             )}
-            <Text className="text-lg font-bold text-ink">
+            <Text variant="heading" className="font-bold text-ink">
               Lịch sử lần nộp và kết quả
             </Text>
             {!data.attempts.length ? (
-              <Text className="text-sm text-muted">
+              <Text variant="label" className="font-normal text-muted">
                 Chưa có lần nộp. Điểm chưa xác định.
               </Text>
             ) : (
               data.attempts.map((attempt) => (
                 <AppCard key={attempt.id} className="gap-3 p-5">
-                  <Text className="font-bold text-ink">
+                  <Text variant="label" className="font-bold text-ink">
                     Lần {attempt.attemptNumber} ·{" "}
                     {attempt.isLate ? "Nộp trễ" : "Đúng hạn"}
                   </Text>
-                  <Text className="text-xs text-muted">
+                  <Text variant="caption" className="text-muted">
                     {dateLabel(attempt.submittedAt)} ·{" "}
                     {assignmentStateLabels[attempt.status]}
                   </Text>
-                  <Text className="text-sm leading-6 text-ink">
+                  <Text variant="label" className="font-normal text-ink">
                     {attempt.textContent}
                   </Text>
                   {attempt.files.map((file) => (
@@ -435,15 +435,15 @@ export function AssignmentDetailScreen({
                     />
                   ))}
                   {attempt.score == null ? (
-                    <Text className="text-sm text-muted">
+                    <Text variant="label" className="font-normal text-muted">
                       Chưa có kết quả được công bố.
                     </Text>
                   ) : (
                     <View className="rounded-xl bg-emerald-50 p-3">
-                      <Text className="font-bold text-emerald-800">
+                      <Text variant="label" className="font-bold text-emerald-800">
                         Điểm đã trả: {attempt.score}/{attempt.maxScore}
                       </Text>
-                      <Text className="mt-2 text-sm leading-6 text-ink">
+                      <Text variant="label" className="font-normal mt-2 text-ink">
                         {attempt.feedback}
                       </Text>
                     </View>

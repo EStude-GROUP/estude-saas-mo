@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/layout/Screen";
 import { AppCard } from "@/components/ui/AppCard";
 import { ScreenState } from "@/components/ui/ScreenState";
@@ -155,13 +155,13 @@ export function StudyCoachInsightsScreen({
         onPress={onBack}
         className="min-h-11 flex-row items-center"
       >
-        <Feather name="arrow-left" size={18} color={colors.muted} />
-        <Text className="ml-2 font-bold text-muted">Study Coach</Text>
+        <Icon name="arrow-left" size={18} color={colors.muted} />
+        <Text variant="label" className="ml-2 font-bold text-muted">Study Coach</Text>
       </Pressable>
-      <Text className="mt-4 text-xs font-bold uppercase tracking-widest text-violet-700">
+      <Text variant="caption" className="mt-4 font-bold uppercase tracking-widest text-violet-700">
         AI Study Coach
       </Text>
-      <Text className="mt-1 text-3xl font-extrabold text-ink">
+      <Text variant="display" className="mt-1 font-extrabold text-ink">
         Phân tích học tập
       </Text>
       <View
@@ -181,7 +181,7 @@ export function StudyCoachInsightsScreen({
             className={`min-h-11 flex-1 items-center justify-center rounded-2xl ${scope === item ? "bg-brand-600" : "bg-white"}`}
           >
             <Text
-              className={`text-sm font-bold ${scope === item ? "text-white" : "text-muted"}`}
+              variant="label" className={`font-bold ${scope === item ? "text-white" : "text-muted"}`}
             >
               {item === "STUDENT" ? "Tổng quan" : "Tài liệu"}
             </Text>
@@ -202,7 +202,7 @@ export function StudyCoachInsightsScreen({
               }}
               className={`min-h-11 max-w-[48%] justify-center rounded-2xl px-3 ${documentId === document.id ? "bg-blue-100" : "bg-white"}`}
             >
-              <Text numberOfLines={1} className="text-xs font-bold text-ink">
+              <Text numberOfLines={1} variant="caption" className="font-bold text-ink">
                 {document.name}
               </Text>
             </Pressable>
@@ -221,7 +221,7 @@ export function StudyCoachInsightsScreen({
             }}
             className={`min-h-11 justify-center rounded-full px-4 ${language === item ? "bg-violet-100" : "bg-white"}`}
           >
-            <Text className="text-sm font-bold text-violet-800">
+            <Text variant="label" className="font-bold text-violet-800">
               {item === "vi" ? "Tiếng Việt" : "English"}
             </Text>
           </Pressable>
@@ -272,8 +272,8 @@ export function StudyCoachInsightsScreen({
             onPress={() => void generate()}
             className="min-h-12 flex-row items-center justify-center rounded-2xl bg-violet-600 px-5"
           >
-            <Feather name="zap" size={18} color="white" />
-            <Text className="ml-2 font-extrabold text-white">
+            <Icon name="zap" size={18} color="white" />
+            <Text variant="label" className="ml-2 font-extrabold text-white">
               {generating ? "Đang tạo..." : "Tạo phân tích"}
             </Text>
           </Pressable>
@@ -305,20 +305,20 @@ function InsightCards({
         accessibilityLabel="Tóm tắt phân tích"
       >
         <View className="flex-row items-center justify-between">
-          <Text className="font-extrabold text-violet-950">
+          <Text variant="label" className="font-extrabold text-violet-950">
             {insight.scope === "DOCUMENT"
               ? "Theo tài liệu"
               : "Tổng quan của bạn"}
           </Text>
-          <Text className="text-xs font-bold text-violet-700">
+          <Text variant="caption" className="font-bold text-violet-700">
             {insight.isFresh ? "Mới nhất" : "Lịch sử"}
           </Text>
         </View>
-        <Text className="mt-3 text-base leading-6 text-violet-900">
+        <Text variant="body" className="mt-3 text-violet-900">
           {insight.summary}
         </Text>
         {insight.source !== "AI" ? (
-          <Text className="mt-3 text-xs font-bold text-amber-700">
+          <Text variant="caption" className="mt-3 font-bold text-amber-700">
             {insight.source === "FALLBACK"
               ? "Gợi ý từ kết quả học tập."
               : "Cần thêm hoạt động học."}
@@ -341,7 +341,7 @@ function InsightCards({
         empty="Chưa đủ hai cửa sổ bằng chứng."
       />
       <View>
-        <Text className="text-xl font-extrabold text-ink">
+        <Text variant="heading" className="font-extrabold text-ink">
           Hành động tiếp theo
         </Text>
         {insight.nextActions.map((item) => (
@@ -352,13 +352,13 @@ function InsightCards({
             onPress={() => go(item)}
           >
             <AppCard className="mt-3 p-5">
-              <Text className="font-extrabold text-ink">
+              <Text variant="label" className="font-extrabold text-ink">
                 {item.priority}. {actionLabels[item.actionType]}
               </Text>
-              <Text className="mt-1 text-sm font-bold text-brand-700">
+              <Text variant="label" className="mt-1 font-bold text-brand-700">
                 {item.conceptName}
               </Text>
-              <Text className="mt-2 text-sm leading-5 text-muted">
+              <Text variant="label" className="font-normal mt-2 text-muted">
                 {item.reason}
               </Text>
             </AppCard>
@@ -379,18 +379,18 @@ function InsightGroup({
 }) {
   return (
     <View>
-      <Text className="text-xl font-extrabold text-ink">{title}</Text>
+      <Text variant="heading" className="font-extrabold text-ink">{title}</Text>
       {items.length ? (
         items.map((item) => (
           <AppCard key={item.conceptId} className="mt-3 p-4">
-            <Text className="font-extrabold text-ink">{item.conceptName}</Text>
-            <Text className="mt-2 text-sm leading-5 text-muted">
+            <Text variant="label" className="font-extrabold text-ink">{item.conceptName}</Text>
+            <Text variant="label" className="font-normal mt-2 text-muted">
               {item.reason}
             </Text>
           </AppCard>
         ))
       ) : (
-        <Text className="mt-2 text-sm text-muted">{empty}</Text>
+        <Text variant="label" className="font-normal mt-2 text-muted">{empty}</Text>
       )}
     </View>
   );

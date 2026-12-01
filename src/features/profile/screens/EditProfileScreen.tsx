@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/layout/Screen";
 import { AppText as Text } from "@/components/ui/Typography";
 import { AppButton } from "@/components/ui/AppButton";
@@ -9,7 +9,7 @@ import { authApi } from "@/features/auth/api/auth-api";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { ErrorNotice } from "@/features/student/components/StudentUI";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
-import { Alert } from "@/lib/alert";
+import { toast } from "@/lib/toast";
 import { colors } from "@/theme/colors";
 
 export function EditProfileScreen({ onBack }: { onBack: () => void }) {
@@ -31,7 +31,7 @@ export function EditProfileScreen({ onBack }: { onBack: () => void }) {
       });
       updateUser(updated);
       onBack();
-      Alert.alert(
+      toast.success(
         "Đã lưu thông tin",
         "Thông tin liên hệ của bạn đã được cập nhật.",
       );
@@ -54,16 +54,16 @@ export function EditProfileScreen({ onBack }: { onBack: () => void }) {
           onPress={onBack}
           className="mb-6 min-h-11 flex-row items-center gap-2 self-start rounded-full bg-white px-4"
         >
-          <Feather name="arrow-left" size={18} color={colors.ink} />
-          <Text className="font-bold text-ink">Quay lại</Text>
+          <Icon name="arrow-left" size={18} color={colors.ink} />
+          <Text variant="label" className="font-bold text-ink">Quay lại</Text>
         </Pressable>
         <Text
           accessibilityRole="header"
-          className="text-2xl font-extrabold text-ink"
+          variant="title" className="font-extrabold text-ink"
         >
           Chỉnh sửa thông tin
         </Text>
-        <Text className="mt-2 text-sm leading-6 text-muted">
+        <Text variant="label" className="font-normal mt-2 text-muted">
           Cập nhật email và số điện thoại liên hệ của bạn.
         </Text>
         <View className="mt-6 gap-5">

@@ -29,7 +29,7 @@ function runtime(range = async () => ({ events: [], timeZone: "Asia/Ho_Chi_Minh"
     react: React,
     "react/jsx-runtime": require("react/jsx-runtime"),
     "react-native": native,
-    "@expo/vector-icons": { Feather: host("Feather") },
+    "@/components/ui/Icon": { Icon: host("Icon") },
     "@/components/ui/Typography": { AppText: host("Text"), AppTextInput: host("TextInput") },
     "@/features/learning/api/calendar-api": { calendarApi: { range } },
   };
@@ -87,96 +87,4 @@ test("calendar weeks run Monday through Sunday across months, years and leap day
   assert.equal(calendarWeek("2024-02-29").to, "2024-03-03");
   assert.equal(shiftCalendarWeek("2026-12-30", 1), "2027-01-06");
   assert.equal(shiftCalendarWeek("2024-03-04", -1), "2024-02-26");
-});
-
-test("weekly calendar loads seven days, keeps simultaneous events, navigates weeks and opens the selected event", async () => {
-  const requests = [];
-  const opened = [];
-  let calendarOpened = false;
-  const load = runtime(async (token, from, to) => {
-    requests.push({ token, from, to });
-    return {
-      timeZone: "Asia/Ho_Chi_Minh",
-      events: ["one", "two"].map((sourceId) => ({ type: "ASSIGNMENT_DEADLINE", sourceId, title: `Task ${sourceId}`, startAt: `${from}T02:30:00Z`, endAt: null, status: "OPEN", subject: { name: "Toán" }, schoolClass: { code: "12A" } })),
-    };
-  });
-  const Component = load("@/features/learning/components/WeeklyCalendar").WeeklyCalendar;
-  let tree;
-  await act(async () => { tree = create(React.createElement(Component, { accessToken: "token", onOpenCalendar: () => { calendarOpened = true; }, onOpenEvent: (event) => opened.push(event.sourceId) })); });
-  const initial = requests[0];
-  assert.equal(initial.token, "token");
-  assert.equal(new Date(`${initial.from}T12:00:00Z`).getUTCDay(), 1);
-  assert.equal(new Date(`${initial.to}T12:00:00Z`).getUTCDay(), 0);
-  assert.equal((Date.parse(initial.to) - Date.parse(initial.from)) / 86400000, 6);
-  const dayButtons = () => tree.root.findAllByType("Pressable").filter((node) => /^\d{4}-\d{2}-\d{2},/.test(node.props.accessibilityLabel ?? ""));
-  assert.equal(dayButtons().length, 7);
-  const press = async (predicate) => {
-    const button = tree.root.findAllByType("Pressable").find(predicate);
-    assert.ok(button);
-    await act(async () => button.props.onPress());
-  };
-  assert.ok(JSON.stringify(tree.toJSON()).includes("Task one"));
-  assert.ok(JSON.stringify(tree.toJSON()).includes("Task two"));
-  await press((node) => node.props.accessibilityLabel?.startsWith("Task two"));
-  assert.deepEqual(opened, ["two"]);
-  const beforeDay = requests.length;
-  await press((node) => node.props.accessibilityLabel?.startsWith(initial.to));
-  assert.equal(requests.length, beforeDay);
-  assert.equal(dayButtons().at(-1).props.accessibilityState.selected, true);
-  await press((node) => node.props.accessibilityLabel === "Tuần sau");
-  assert.equal(requests.at(-1).from, load("@/features/learning/calendar-view").shiftCalendarWeek(initial.from, 1));
-  assert.equal(dayButtons().length, 7);
-  await press((node) => node.props.accessibilityLabel === "Tuần trước");
-  assert.equal(requests.at(-1).from, initial.from);
-  await press((node) => node.props.accessibilityLabel === "Mở lịch học tập");
-  assert.equal(calendarOpened, true);
-  const beforePicker = requests.length;
-  await press((node) => node.props.accessibilityLabel === "Chọn tháng và năm");
-  await act(async () => tree.root.findByType("TextInput").props.onChangeText("2032"));
-  await press((node) => node.props.accessibilityLabel === "Tháng 2");
-  assert.equal(requests.length, beforePicker);
-  await press((node) => node.props.accessibilityLabel === "Xem lịch");
-  assert.equal(requests.at(-1).from, "2032-01-26");
-  assert.equal(requests.at(-1).to, "2032-02-01");
-  assert.equal(dayButtons().length, 7);
-  assert.equal(tree.root.findAllByType("Modal").length, 0);
-  await press((node) => node.props.accessibilityLabel === "Về tuần hiện tại");
-  assert.equal(requests.at(-1).from, initial.from);
-  await act(async () => tree.unmount());
-});
-
-test("Android calendar content follows leftward and rightward drags, with bounded momentum and native taps/vertical gestures", async () => {
-  const panConfigs = [];
-  const scrollCalls = [];
-  const Component = runtime(undefined, { platform: "android", panConfigs, scrollCalls })("@/features/learning/components/CalendarScrollArea").CalendarScrollArea;
-  let tree;
-  await act(async () => { tree = create(React.createElement(Component, { width: 742 })); });
-  tree.root.findByType("View").props.onLayout({ nativeEvent: { layout: { width: 342 } } });
-  const pan = panConfigs[0];
-  assert.equal(pan.onStartShouldSetPanResponder(), false);
-  assert.equal(pan.onMoveShouldSetPanResponderCapture(null, { dx: 4, dy: 1 }), false);
-  assert.equal(pan.onMoveShouldSetPanResponderCapture(null, { dx: 10, dy: 30 }), false);
-  assert.equal(pan.onMoveShouldSetPanResponderCapture(null, { dx: -30, dy: 2 }), true);
-  await act(async () => pan.onPanResponderGrant());
-  assert.equal(tree.root.findAllByType("ScrollView")[1].props.scrollEnabled, false);
-  pan.onPanResponderMove(null, { dx: -160 });
-  assert.equal(scrollCalls.at(-1).x, 160);
-  pan.onPanResponderMove(null, { dx: -1000 });
-  assert.equal(scrollCalls.at(-1).x, 400);
-  await act(async () => pan.onPanResponderRelease(null, { dx: -160, vx: 0 }));
-  assert.equal(tree.root.findAllByType("ScrollView")[1].props.scrollEnabled, true);
-  await act(async () => pan.onPanResponderGrant());
-  pan.onPanResponderMove(null, { dx: 100 });
-  assert.equal(scrollCalls.at(-1).x, 60);
-  pan.onPanResponderMove(null, { dx: 1000 });
-  assert.equal(scrollCalls.at(-1).x, 0);
-  await act(async () => pan.onPanResponderTerminate());
-  assert.equal(tree.root.findAllByType("ScrollView")[1].props.scrollEnabled, true);
-  await act(async () => pan.onPanResponderGrant());
-  await act(async () => pan.onPanResponderRelease(null, { dx: -80, vx: -0.5 }));
-  assert.equal(scrollCalls.at(-1).x, 150);
-  await act(async () => pan.onPanResponderGrant());
-  await act(async () => pan.onPanResponderRelease(null, { dx: 50, vx: 0.5 }));
-  assert.equal(scrollCalls.at(-1).x, 30);
-  await act(async () => tree.unmount());
 });

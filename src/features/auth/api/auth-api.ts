@@ -74,10 +74,14 @@ export const authApi = {
       body: JSON.stringify(payload),
     }),
   login: async (payload: LoginPayload) => {
-    const session = await apiRequest<AuthSession>("/auth/student/login", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    const session = await apiRequest<AuthSession>(
+      "/auth/student/mobile/login",
+      {
+        method: "POST",
+        credentials: "omit",
+        body: JSON.stringify(payload),
+      },
+    );
     assertStudentAccount(session.user);
     return session;
   },
@@ -88,10 +92,15 @@ export const authApi = {
     return user;
   },
 
-  refresh: (portal: AuthPortal) =>
-    apiRequest<{ accessToken: string }>(`/auth/${portal}/refresh-token`, {
-      method: "POST",
-    }),
+  refresh: (portal: AuthPortal, refreshToken?: string | null) =>
+    apiRequest<{ accessToken: string; refreshToken?: string }>(
+      `/auth/${portal}/mobile/refresh-token`,
+      {
+        method: "POST",
+        credentials: "omit",
+        body: JSON.stringify({ refreshToken }),
+      },
+    ),
 
   logout: (portal: AuthPortal, accessToken: string) =>
     apiRequest<Record<string, never>>(`/auth/${portal}/logout`, {

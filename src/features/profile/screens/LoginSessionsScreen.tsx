@@ -46,10 +46,10 @@ export function LoginSessionsScreen({ onBack }: { onBack: () => void }) {
       <DataState state={sessions} empty={!sessions.data?.length}>
         {sessions.data?.map((session) => (
           <AppCard key={session.id} className="p-4">
-            <Text className="font-bold text-ink">
+            <Text variant="label" className="font-bold text-ink">
               {session.current ? "Thiết bị này" : "Phiên đăng nhập"}
             </Text>
-            <Text selectable className="mt-2 text-sm text-muted">
+            <Text selectable variant="label" className="font-normal mt-2 text-muted">
               {session.userAgent ?? "Không rõ thiết bị"}
             </Text>
             <LabelValue

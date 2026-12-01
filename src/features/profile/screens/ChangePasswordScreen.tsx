@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/layout/Screen";
 import { AppText as Text } from "@/components/ui/Typography";
 import { AppButton } from "@/components/ui/AppButton";
@@ -10,7 +10,7 @@ import { useAuth } from "@/features/auth/context/AuthContext";
 import { ErrorNotice } from "@/features/student/components/StudentUI";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { passwordError } from "@/lib/account-validation";
-import { Alert } from "@/lib/alert";
+import { toast } from "@/lib/toast";
 import { colors } from "@/theme/colors";
 
 export function ChangePasswordScreen({ onBack }: { onBack: () => void }) {
@@ -33,9 +33,10 @@ export function ChangePasswordScreen({ onBack }: { onBack: () => void }) {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmation("");
-      Alert.alert(
+      toast.success(
         "Đã đổi mật khẩu",
         "Hãy đăng nhập lại bằng mật khẩu mới. Các phiên cũ đã được kết thúc.",
+        { duration: 6000 },
       );
       await clearSession();
     });
@@ -57,16 +58,16 @@ export function ChangePasswordScreen({ onBack }: { onBack: () => void }) {
           onPress={onBack}
           className="mb-6 min-h-11 flex-row items-center gap-2 self-start rounded-full bg-white px-4"
         >
-          <Feather name="arrow-left" size={18} color={colors.ink} />
-          <Text className="font-bold text-ink">Quay lại</Text>
+          <Icon name="arrow-left" size={18} color={colors.ink} />
+          <Text variant="label" className="font-bold text-ink">Quay lại</Text>
         </Pressable>
         <Text
           accessibilityRole="header"
-          className="text-2xl font-extrabold text-ink"
+          variant="title" className="font-extrabold text-ink"
         >
           Đổi mật khẩu
         </Text>
-        <Text className="mt-2 text-sm leading-6 text-muted">
+        <Text variant="label" className="font-normal mt-2 text-muted">
           Sau khi đổi mật khẩu, bạn sẽ cần đăng nhập lại trên các thiết bị.
         </Text>
         <View className="mt-6 gap-5">
@@ -93,7 +94,7 @@ export function ChangePasswordScreen({ onBack }: { onBack: () => void }) {
             editable={!action.busy}
             maxLength={128}
           />
-          <Text className="-mt-3 text-xs leading-5 text-muted">
+          <Text variant="caption" className="-mt-3 text-muted">
             Từ 8–128 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt, không
             chứa khoảng trắng.
           </Text>

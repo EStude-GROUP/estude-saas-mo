@@ -92,12 +92,12 @@ export function ExamReviewScreen({
           ]}
         />
         <AppCard className="p-5">
-          <Text className="text-base font-bold text-ink">
+          <Text variant="body" className="font-bold text-ink">
             {reviewable.length} bài cần ôn ·{" "}
             {reviewable.filter((item) => item.percentage! < 50).length} bài cần
             củng cố
           </Text>
-          <Text className="mt-2 text-sm text-muted">
+          <Text variant="label" className="font-normal mt-2 text-muted">
             Kết quả trung bình:{" "}
             {state.data?.summary.averagePercentage == null
               ? "Chưa có điểm"
@@ -106,20 +106,20 @@ export function ExamReviewScreen({
         </AppCard>
         {items.map((item) => (
           <AppCard key={item.id} className="p-5">
-            <Text className="text-xs font-bold text-brand-700">
+            <Text variant="caption" className="font-bold text-brand-700">
               {toVietnameseSubjectName(item.subjectName)} · {item.className}
             </Text>
-            <Text className="mt-2 text-lg font-bold text-ink">
+            <Text variant="heading" className="mt-2 font-bold text-ink">
               {item.title}
             </Text>
-            <Text className="mt-2 text-sm font-semibold text-brand-700">
+            <Text variant="label" className="mt-2 font-semibold text-brand-700">
               {item.percentage! < 30
                 ? "Ưu tiên cao"
                 : item.percentage! < 50
                   ? "Cần củng cố"
                   : "Gợi ý ôn thêm"}
             </Text>
-            <Text className="mt-2 text-sm text-muted">
+            <Text variant="label" className="font-normal mt-2 text-muted">
               {item.percentage == null
                 ? "Chưa công bố điểm"
                 : `${item.percentage.toFixed(1)}%`}{" "}
@@ -139,14 +139,14 @@ export function ExamReviewScreen({
                 onNavigate({ screen: "attempt", attemptId: item.id })
               }
             >
-              <Text className="text-sm font-bold text-brand-700">
+              <Text variant="label" className="font-bold text-brand-700">
                 Xem bài làm
               </Text>
             </Pressable>
           </AppCard>
         ))}
         {!items.length ? (
-          <Text className="text-sm text-muted">
+          <Text variant="label" className="font-normal text-muted">
             Chưa có bài đã nộp phù hợp với bộ lọc.
           </Text>
         ) : null}

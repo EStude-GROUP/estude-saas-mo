@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon } from "@/components/ui/Icon";
 import * as DocumentPicker from "expo-document-picker";
 
 import { AppButton } from "@/components/ui/AppButton";
@@ -91,17 +91,17 @@ export function StudyCoachMaterialUpload({ accessToken, onUploaded }: Props) {
     <AppCard className="mt-3 p-5">
       <View className="flex-row items-center gap-3">
         <View className="size-11 items-center justify-center rounded-2xl bg-brand-50">
-          <Feather name="upload-cloud" size={21} color={colors.brand[700]} />
+          <Icon name="upload-cloud" size={21} color={colors.brand[700]} />
         </View>
         <View className="flex-1">
-          <Text className="font-extrabold text-ink">Tải PDF để tạo bộ học</Text>
-          <Text className="mt-1 text-sm leading-5 text-muted">AI sẽ tạo Knowledge Map, Flashcards và Quiz.</Text>
+          <Text variant="label" className="font-extrabold text-ink">Tải PDF để tạo bộ học</Text>
+          <Text variant="label" className="font-normal mt-1 text-muted">AI sẽ tạo Knowledge Map, Flashcards và Quiz.</Text>
         </View>
       </View>
 
-      <Text className="mt-5 text-sm font-bold text-ink">Chọn môn học</Text>
+      <Text variant="label" className="mt-5 font-bold text-ink">Chọn môn học</Text>
       {loadingSubjects ? (
-        <Text className="mt-2 text-sm text-muted">Đang tải môn học...</Text>
+        <Text variant="label" className="font-normal mt-2 text-muted">Đang tải môn học...</Text>
       ) : subjects.length ? (
         <View className="mt-2 flex-row flex-wrap gap-2">
           {subjects.map((subject) => (
@@ -112,18 +112,18 @@ export function StudyCoachMaterialUpload({ accessToken, onUploaded }: Props) {
               onPress={() => setSubjectId(subject.id)}
               className={`min-h-11 justify-center rounded-full px-4 ${subjectId === subject.id ? "bg-brand-600" : "bg-slate-100"}`}
             >
-              <Text className={`text-sm font-bold ${subjectId === subject.id ? "text-white" : "text-ink"}`}>
+              <Text variant="label" className={`font-bold ${subjectId === subject.id ? "text-white" : "text-ink"}`}>
                 {subject.vietnameseName || subject.name}
               </Text>
             </Pressable>
           ))}
         </View>
       ) : (
-        <Text className="mt-2 text-sm text-orange-700">Chưa có môn học hoạt động để gắn tài liệu.</Text>
+        <Text variant="label" className="font-normal mt-2 text-orange-700">Chưa có môn học hoạt động để gắn tài liệu.</Text>
       )}
 
-      {error ? <Text accessibilityRole="alert" className="mt-4 rounded-2xl bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</Text> : null}
-      {message ? <Text accessibilityRole="alert" className="mt-4 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{message}</Text> : null}
+      {error ? <Text accessibilityRole="alert" variant="label" className="mt-4 rounded-2xl bg-red-50 p-3 font-semibold text-red-700">{error}</Text> : null}
+      {message ? <Text accessibilityRole="alert" variant="label" className="mt-4 rounded-2xl bg-emerald-50 p-3 font-semibold text-emerald-700">{message}</Text> : null}
       <AppButton
         className="mt-5"
         label={uploading ? "Đang tải lên..." : "Chọn PDF và tải lên"}

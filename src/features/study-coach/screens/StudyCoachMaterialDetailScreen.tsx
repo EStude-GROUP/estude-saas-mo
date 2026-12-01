@@ -1,7 +1,8 @@
 import { Alert } from "@/lib/alert";
+import { toast } from "@/lib/toast";
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Pressable, View } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Screen } from "@/components/layout/Screen";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppCard } from "@/components/ui/AppCard";
@@ -67,7 +68,7 @@ export function StudyCoachMaterialDetailScreen({
       await studyCoachApi.processMaterial(accessToken, materialId);
       await reload();
     } catch (cause) {
-      Alert.alert("Không thể xử lý tài liệu", safeMaterialError(cause));
+      toast.error("Không thể xử lý tài liệu", safeMaterialError(cause));
     } finally {
       setAction(null);
     }
@@ -80,7 +81,7 @@ export function StudyCoachMaterialDetailScreen({
       await studyCoachApi.cancelMaterial(accessToken, materialId);
       await reload();
     } catch (cause) {
-      Alert.alert("Không thể hủy xử lý", safeMaterialError(cause));
+      toast.error("Không thể hủy xử lý", safeMaterialError(cause));
       await reload();
     } finally {
       setAction(null);
@@ -118,7 +119,7 @@ export function StudyCoachMaterialDetailScreen({
               .deleteMaterial(accessToken, materialId)
               .then(onBack)
               .catch((cause: unknown) =>
-                Alert.alert("Không thể xóa", safeMaterialError(cause)),
+                toast.error("Không thể xóa", safeMaterialError(cause)),
               )
               .finally(() => setAction(null));
           },
@@ -141,13 +142,13 @@ export function StudyCoachMaterialDetailScreen({
       ) : data ? (
         <View className="mt-4 gap-4">
           <AppCard className="p-5">
-            <Text className="text-xs font-bold uppercase tracking-widest text-brand-700">
+            <Text variant="caption" className="font-bold uppercase tracking-widest text-brand-700">
               Tài liệu Study Coach
             </Text>
-            <Text className="mt-2 text-2xl font-extrabold text-ink">
+            <Text variant="title" className="mt-2 font-extrabold text-ink">
               {data.material.title}
             </Text>
-            <Text className="mt-3 text-sm font-bold text-muted">
+            <Text variant="label" className="mt-3 font-bold text-muted">
               {materialLifecycleLabels[data.material.lifecycle]}
             </Text>
             <View className="mt-5 flex-row flex-wrap gap-3">
@@ -169,10 +170,10 @@ export function StudyCoachMaterialDetailScreen({
           </AppCard>
           {!data.material.readyForStudy ? (
             <AppCard className="p-5" accessibilityLiveRegion="polite">
-              <Text className="text-lg font-extrabold text-ink">
+              <Text variant="heading" className="font-extrabold text-ink">
                 Chưa thể bắt đầu học
               </Text>
-              <Text className="mt-2 text-sm leading-6 text-muted">
+              <Text variant="label" className="font-normal mt-2 text-muted">
                 Trạng thái hiện tại:{" "}
                 {materialLifecycleLabels[data.material.lifecycle]}. Bạn có thể
                 bắt đầu học sau khi tài liệu được xử lý xong.
@@ -202,7 +203,7 @@ export function StudyCoachMaterialDetailScreen({
                 />
               ) : null}
               {!data.capabilities.processing.enabled ? (
-                <Text className="mt-3 text-sm font-bold text-orange-700">
+                <Text variant="label" className="mt-3 font-bold text-orange-700">
                   Dịch vụ xử lý tài liệu chưa được cấu hình đầy đủ.
                 </Text>
               ) : null}
@@ -210,10 +211,10 @@ export function StudyCoachMaterialDetailScreen({
           ) : (
             <>
               <AppCard className="p-5">
-                <Text className="text-lg font-extrabold text-ink">
+                <Text variant="heading" className="font-extrabold text-ink">
                   Sẵn sàng học
                 </Text>
-                <Text className="mt-2 text-sm leading-6 text-muted">
+                <Text variant="label" className="font-normal mt-2 text-muted">
                   Mở cấu trúc kiến thức hoặc bắt đầu một hoạt động học theo tài
                   liệu này.
                 </Text>
@@ -280,16 +281,16 @@ function Back({ label, onPress }: { label: string; onPress: () => void }) {
       onPress={onPress}
       className="min-h-11 flex-row items-center"
     >
-      <Feather name="arrow-left" size={20} color={colors.muted} />
-      <Text className="ml-2 font-bold text-muted">{label}</Text>
+      <Icon name="arrow-left" size={20} color={colors.muted} />
+      <Text variant="label" className="ml-2 font-bold text-muted">{label}</Text>
     </Pressable>
   );
 }
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <View className="min-w-[44%] flex-1">
-      <Text className="text-xs font-bold text-subtle">{label}</Text>
-      <Text className="mt-1 text-sm font-extrabold text-ink">{value}</Text>
+      <Text variant="caption" className="font-bold text-subtle">{label}</Text>
+      <Text variant="label" className="mt-1 font-extrabold text-ink">{value}</Text>
     </View>
   );
 }
@@ -299,7 +300,7 @@ function Action({
   onPress,
 }: {
   label: string;
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   onPress: () => void;
 }) {
   return (
@@ -309,8 +310,8 @@ function Action({
       onPress={onPress}
       className="min-h-24 min-w-[46%] flex-1 rounded-3xl bg-white p-4"
     >
-      <Feather name={icon} size={20} color={colors.brand[600]} />
-      <Text className="mt-3 font-extrabold text-ink">{label}</Text>
+      <Icon name={icon} size={20} color={colors.brand[600]} />
+      <Text variant="label" className="mt-3 font-extrabold text-ink">{label}</Text>
     </Pressable>
   );
 }

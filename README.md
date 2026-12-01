@@ -14,25 +14,48 @@ npm start -- --android
 
 Quét QR bằng Expo Go, hoặc chạy `npm run android` / `npm run ios` với môi trường native đã được thiết lập. Xem giao diện bằng trình duyệt qua `npm run web`.
 
-Backend mặc định là `/api/v1` tại cổng `5000`, cùng host với Metro/Expo. Có thể đặt `EXPO_PUBLIC_API_URL` trong `.env` để dùng backend khác. Với URL localhost trong môi trường phát triển, app thay hostname bằng host Expo nhưng giữ nguyên cổng và đường dẫn đã cấu hình. Điện thoại và máy chạy backend phải kết nối được với nhau.
+## Chọn trường và đăng nhập theo tenant
 
-## Kết nối backend thật của workspace
+Chọn trường và đăng nhập nằm chung một màn. Mở ô **Trường học**, tìm theo tên
+hoặc mã trường rồi chọn; app xác minh trường và hiện ngay ô tài khoản, mật khẩu
+bên dưới. Danh sách lấy từ `GET /api/v1/public/schools`;
+app xác minh `GET /api/v1/tenant` khớp ID, mã trường và portal `student` trước
+khi lưu trường và gửi thông tin đăng nhập. Chỉ dùng hostname mới
+`student-<mã-trường>.<tên-miền-gốc>`; các địa chỉ cũ phải được cập nhật trong
+hồ sơ trường ở SaaS Admin, không đổi tên miền bằng cách đoán từ client.
 
-Chạy từ thư mục `estude-backend`:
+Muốn đổi trường thì chọn trường khác ngay trong ô **Trường học**. Trường được nhớ
+trên thiết bị; đổi trường xóa thông tin phiên cũ trước khi đổi đích API. Phiên
+cũ chưa gắn trường không được khôi phục. Dữ liệu học tập và bản nháp bài thi
+lưu trên máy cũng được tách theo cổng trường.
 
-```bash
-npm run dev:all
-```
+App dùng `/auth/student/mobile/login` và `/auth/student/mobile/refresh-token`,
+lưu access/refresh token trong SecureStore trên native và sessionStorage của
+tab trên web. Refresh token xoay vòng; app không phụ thuộc cookie bên thứ ba.
+Backend vẫn xác thực tenant từ hostname đã đăng ký và kiểm tra tài khoản học sinh.
 
-Lệnh này chạy API và worker Study Coach. Backend local hiện dùng cổng `5050` và MongoDB được cấu hình trong `.env` của backend. App mobile dùng `EXPO_PUBLIC_API_URL=http://localhost:5050/api/v1` trong `.env`; CORS backend cần cho phép `http://localhost:8094` khi xem bằng trình duyệt.
+## Chạy với SaaS backend local
 
-Chạy từ thư mục `estude-mo`:
+1. Khởi động PostgreSQL, Redis và API Go trong `../estude-saas-backend`.
+2. Chạy `npm run dev:saas` trong `../estude-saas-frontend` để có proxy cổng trường
+   tại cổng `8091`.
+3. Chạy `npm run web -- --port 8094` trong project này và mở
+   `http://localhost:8094`.
 
-```bash
-npm run web -- --port 8094
-```
+Danh sách mặc định lấy từ `http://localhost:8090/api/v1/public/schools`.
+Các trường local phải đăng ký hostname mới, ví dụ
+`student-demo-school.localhost`. Khi phát triển, app dùng HTTP/cổng `8091` cho
+hostname `.localhost`; production giữ nguyên HTTPS của cổng trường đã đăng ký.
 
-Tải lại trang và đăng nhập bằng tài khoản học sinh trong database thật. Khi đổi API, khởi động lại Expo để nạp biến môi trường mới.
+Backend phải cấu hình `MOBILE_WEB_ORIGINS=http://localhost:8094` khi xem app qua
+trình duyệt. Biến này chỉ cho phép origin tin cậy dùng cổng học sinh qua mobile
+auth/bearer token; các cổng vai trò khác và luồng cookie của web trường vẫn
+kiểm tra Origin riêng. Production chỉ cho phép origin HTTPS chính xác.
+
+Có thể đặt `EXPO_PUBLIC_SCHOOL_DIRECTORY_URL` và
+`EXPO_PUBLIC_SCHOOL_BASE_DOMAIN` theo `.env.example`, sau đó khởi động lại Expo.
+Các biến public không chứa secret. Xem trên điện thoại thật cần DNS và địa chỉ
+cổng trường truy cập được từ thiết bị; `.localhost` chỉ dùng trên máy chạy web.
 
 ## Chức năng học sinh
 
@@ -56,3 +79,10 @@ npm run export:check
 ```
 
 `export:check` đóng gói JavaScript/assets cho Android, iOS và web; không tạo APK/IPA và không thay thế kiểm thử trên thiết bị.
+
+Khi chọn trường, app tải branding từ `/api/v1/tenant` và áp dụng tên hiển thị,
+màu giao diện và ảnh logo cho bước chọn trường lẫn màn đăng nhập. Ảnh dùng
+đúng URL `/api/v1/tenant/logo?v=<revision>` của trường. Nếu chưa cấu hình ảnh
+hoặc ảnh không tải được, app giữ tên trường và không thay logo bằng chữ viết tắt.
+Cập nhật ảnh trong phần giao diện trường ở SaaS Admin rồi chọn lại trường để tải
+cấu hình mới.

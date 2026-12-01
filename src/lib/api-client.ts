@@ -21,6 +21,7 @@ let expireSession: (() => void) | null = null;
 let refreshing: Promise<string> | null = null;
 let sessionEpoch = 0;
 const sessionTokens = new Set<string>();
+const retiredTokens = new Set<string>();
 
 export function configureApiSession(
   token: string | null,
@@ -29,6 +30,7 @@ export function configureApiSession(
 ) {
   if (!token) {
     sessionEpoch += 1;
+    for (const previous of sessionTokens) retiredTokens.add(previous);
     sessionTokens.clear();
     refreshing = null;
   }
@@ -43,6 +45,15 @@ export async function apiRequest<T>(
   { accessToken, headers, ...init }: RequestOptions = {},
   retry = true,
 ): Promise<T> {
+  const requestApiUrl = env.apiUrl;
+  if (!requestApiUrl)
+    throw new ApiError("Vui lòng chọn trường trước khi đăng nhập.", 400);
+  if (accessToken && retiredTokens.has(accessToken)) {
+    throw new ApiError(
+      "Phiên đăng nhập này đã kết thúc. Vui lòng đăng nhập lại.",
+      401,
+    );
+  }
   const requestEpoch = sessionEpoch;
   const belongsToSession = Boolean(
     accessToken && sessionTokens.has(accessToken),
@@ -54,9 +65,9 @@ export async function apiRequest<T>(
     : null;
   let response: Response;
   try {
-    response = await fetch(`${env.apiUrl}${path}`, {
+    response = await fetch(`${requestApiUrl}${path}`, {
       ...init,
-      credentials: "include",
+      credentials: init.credentials ?? "include",
       headers: {
         Accept: "application/json",
         ...(init.body && !(init.body instanceof FormData)
@@ -71,6 +82,9 @@ export async function apiRequest<T>(
       ? ` (${env.apiUrl}). Kiểm tra điện thoại và máy chủ đang dùng cùng mạng Wi-Fi.`
       : ".";
     throw new ApiError(`Không thể kết nối đến máy chủ${developmentHint}`, 0);
+  }
+  if (requestEpoch !== sessionEpoch || requestApiUrl !== env.apiUrl) {
+    throw new ApiError("Trường hoặc phiên đăng nhập đã thay đổi.", 401);
   }
   if (
     response.status === 401 &&
@@ -123,6 +137,10 @@ export async function apiRequest<T>(
   const payload = (await response
     .json()
     .catch(() => null)) as ApiEnvelope<T> | null;
+
+  if (requestEpoch !== sessionEpoch || requestApiUrl !== env.apiUrl) {
+    throw new ApiError("Trường hoặc phiên đăng nhập đã thay đổi.", 401);
+  }
 
   if (!response.ok || !payload || payload.success === false) {
     throw new ApiError(

@@ -22,7 +22,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Feather } from "@expo/vector-icons";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppTextField } from "@/components/ui/AppTextField";
@@ -255,15 +255,15 @@ export function ExamCard({
         />
         <View className="flex-row items-start justify-between gap-3">
           <View className="min-w-0 flex-1">
-            <Text className="text-sm font-semibold text-subtle">
+            <Text variant="label" className="font-semibold text-subtle">
               {exam.subjectName} · {exam.className}
             </Text>
-            <Text className="mt-1.5 text-lg font-extrabold leading-6 text-ink">
+            <Text variant="heading" className="mt-1.5 font-extrabold text-ink">
               {exam.title}
             </Text>
           </View>
           <View className="rounded-full bg-slate-50 px-3 py-1.5">
-            <Text className="text-xs font-bold text-muted">{status}</Text>
+            <Text variant="caption" className="font-bold text-muted">{status}</Text>
           </View>
         </View>
         <DashedDivider />
@@ -277,8 +277,8 @@ export function ExamCard({
         </View>
         {onPress ? (
           <View className="mt-3 flex-row items-center justify-end gap-1">
-            <Text className="text-sm font-bold text-brand-700">Mở bài thi</Text>
-            <Feather name="chevron-right" size={16} color={colors.brand[700]} />
+            <Text variant="label" className="font-bold text-brand-700">Mở bài thi</Text>
+            <Icon name="chevron-right" size={16} color={colors.brand[700]} />
           </View>
         ) : null}
       </AppCard>
@@ -381,16 +381,16 @@ function StudentExamDetail({
       {error ? (
         <Text
           accessibilityRole="alert"
-          className="mt-5 rounded-2xl bg-red-50 p-4 text-sm font-semibold text-red-700"
+          variant="label" className="mt-5 rounded-2xl bg-red-50 p-4 font-semibold text-red-700"
         >
           {error}
         </Text>
       ) : null}
       <AppCard className="mt-7 p-6">
-        <Text className="text-xs font-bold uppercase tracking-wider text-brand-700">
+        <Text variant="caption" className="font-bold uppercase tracking-wider text-brand-700">
           Thông tin bài thi
         </Text>
-        <Text className="mt-4 text-sm leading-6 text-muted">
+        <Text variant="label" className="font-normal mt-4 text-muted">
           {exam.description || "Giáo viên không cung cấp mô tả."}
         </Text>
         <DashedDivider />
@@ -465,10 +465,10 @@ function StudentExamDetail({
               <View className="self-center h-1 w-10 rounded-full bg-slate-300" />
               <View className="mt-6 flex-row items-center justify-between">
                 <View className="flex-1 pr-4">
-                  <Text className="text-xl font-extrabold text-ink">
+                  <Text variant="heading" className="font-extrabold text-ink">
                     Bài thi được bảo vệ
                   </Text>
-                  <Text className="mt-2 text-sm leading-5 text-muted">
+                  <Text variant="label" className="font-normal mt-2 text-muted">
                     Nhập mật khẩu hoặc PIN do giáo viên cung cấp.
                   </Text>
                 </View>
@@ -477,11 +477,11 @@ function StudentExamDetail({
                   onPress={() => setCodePrompt(false)}
                   className="size-11 items-center justify-center rounded-full bg-white"
                 >
-                  <Feather name="x" size={20} color={colors.ink} />
+                  <Icon name="x" size={20} color={colors.ink} />
                 </Pressable>
               </View>
               <View className="mt-6 flex-row items-center rounded-3xl bg-white px-4 shadow-sm">
-                <Feather name="lock" size={18} color={colors.muted} />
+                <Icon name="lock" size={18} color={colors.muted} />
                 <TextInput
                   autoFocus
                   value={accessCode}
@@ -494,7 +494,8 @@ function StudentExamDetail({
                   autoCorrect={false}
                   placeholder="Tối thiểu 4 ký tự"
                   placeholderTextColor={colors.subtle}
-                  className="h-14 flex-1 px-3 text-base text-ink"
+                  variant="body"
+                  className="h-14 flex-1 px-3 text-ink"
                 />
                 <Pressable
                   accessibilityLabel={
@@ -503,7 +504,7 @@ function StudentExamDetail({
                   onPress={() => setShowCode((value) => !value)}
                   className="size-11 items-center justify-center"
                 >
-                  <Feather
+                  <Icon
                     name={showCode ? "eye-off" : "eye"}
                     size={19}
                     color={colors.muted}
@@ -513,7 +514,7 @@ function StudentExamDetail({
               {error ? (
                 <Text
                   accessibilityRole="alert"
-                  className="mt-3 text-sm font-semibold text-red-700"
+                  variant="label" className="mt-3 font-semibold text-red-700"
                 >
                   {error}
                 </Text>
@@ -860,14 +861,14 @@ function ExamAttemptScreen({
         <BackButton label="Quay lại" onPress={onExit} />
         <AppHeader eyebrow="Đã nộp bài" title={attempt.exam.title} />
         <AppCard className="mt-7 p-6">
-          <Text className="text-2xl font-extrabold text-brand-700">
+          <Text variant="title" className="font-extrabold text-brand-700">
             {result.pendingGrading
               ? "Đang chờ chấm tự luận"
               : result.score == null
                 ? "Chưa công bố điểm"
                 : `${formatScore(result.score)}/${formatScore(result.maxScore ?? attempt.exam.totalPoints)}`}
           </Text>
-          <Text className="mt-3 text-sm leading-6 text-muted">
+          <Text variant="label" className="font-normal mt-3 text-muted">
             {attempt.correctCount == null
               ? "Chưa có số câu đúng."
               : `${attempt.correctCount}/${result.autoScoredQuestions} câu trắc nghiệm đúng.`}{" "}
@@ -875,30 +876,30 @@ function ExamAttemptScreen({
               ? "Câu tự luận được giáo viên chấm riêng."
               : ""}
           </Text>
-          <Text className="mt-3 text-xs text-muted">
+          <Text variant="caption" className="mt-3 text-muted">
             {formatDateTime(attempt.submittedAt ?? attempt.startedAt)} ·{" "}
             {attempt.durationSeconds ?? "—"} giây
             {attempt.examCode ? ` · Mã đề ${attempt.examCode}` : ""}
           </Text>
-          <Text className="mt-3 text-sm text-muted">
+          <Text variant="label" className="font-normal mt-3 text-muted">
             {attempt.officialResultPublished
               ? "Kết quả đã công bố"
               : "Kết quả làm bài · chưa phải điểm chính thức trong sổ"}
           </Text>
           {attempt.questionRecoveryApplied ? (
-            <Text className="mt-3 text-sm text-muted">
+            <Text variant="label" className="font-normal mt-3 text-muted">
               Giáo viên đã xử lý câu hỏi lỗi và chấm lại; câu được cho điểm hoặc
               loại khỏi đề không tính vào số câu trả lời đúng.
             </Text>
           ) : null}
           {attempt.passed != null ? (
-            <Text className="mt-3 text-sm font-bold text-brand-700">
+            <Text variant="label" className="mt-3 font-bold text-brand-700">
               {attempt.passed ? "Đạt" : "Chưa đạt"} theo ngưỡng{" "}
               {attempt.exam.settings.passingScore} điểm.
             </Text>
           ) : null}
           {attempt.essayFeedback?.map((item) => (
-            <Text key={item.questionId} className="mt-3 text-sm text-muted">
+            <Text key={item.questionId} variant="label" className="font-normal mt-3 text-muted">
               Câu{" "}
               {questions.findIndex(
                 (question) => question.questionId === item.questionId,
@@ -907,7 +908,7 @@ function ExamAttemptScreen({
             </Text>
           ))}
           {attempt.teacherReview?.status === "PUBLISHED" ? (
-            <Text className="mt-4 text-sm leading-6 text-ink">
+            <Text variant="label" className="font-normal mt-4 text-ink">
               Nhận xét giáo viên: {attempt.teacherReview.comment}
             </Text>
           ) : null}
@@ -926,10 +927,10 @@ function ExamAttemptScreen({
             );
             return (
               <AppCard key={question.questionId} className="p-5">
-                <Text className="text-xs font-bold text-brand-700">
+                <Text variant="caption" className="font-bold text-brand-700">
                   Câu {i + 1} · {question.points} điểm
                 </Text>
-                <Text className="mt-2 text-base font-bold leading-7 text-ink">
+                <Text variant="body" className="mt-2 font-bold text-ink">
                   {question.question?.content}
                 </Text>
                 {question.question?.imageEnabled &&
@@ -940,14 +941,14 @@ function ExamAttemptScreen({
                   />
                 ) : null}
                 {question.question?.type === "ESSAY" ? (
-                  <Text className="mt-3 text-sm leading-6 text-muted">
+                  <Text variant="label" className="font-normal mt-3 text-muted">
                     {answer?.essayText || "Chưa trả lời"}
                   </Text>
                 ) : (
                   question.question?.options.map((option) => (
                     <Text
                       key={option.id}
-                      className={`mt-3 text-sm leading-6 ${answer?.selectedOptionIds.includes(option.id) ? "font-bold text-brand-700" : "text-muted"}`}
+                      variant="label" className={`mt-3 ${answer?.selectedOptionIds.includes(option.id) ? "font-bold text-brand-700" : "text-muted"}`}
                     >
                       {option.label}. {option.text}
                       {answer?.selectedOptionIds.includes(option.id)
@@ -988,18 +989,18 @@ function ExamAttemptScreen({
             onPress={exit}
             className="size-11 items-center justify-center rounded-full bg-slate-50"
           >
-            <Feather name="x" size={20} color={colors.ink} />
+            <Icon name="x" size={20} color={colors.ink} />
           </Pressable>
-          <Text className="text-sm font-bold text-ink">
+          <Text variant="label" className="font-bold text-ink">
             Câu {index + 1}/{questions.length}
           </Text>
           <Text
-            className={`rounded-2xl px-4 py-3 text-base font-extrabold ${secondsLeft < 300 ? "bg-red-50 text-red-700" : "bg-brand-50 text-brand-700"}`}
+            variant="body" className={`rounded-2xl px-4 py-3 font-extrabold ${secondsLeft < 300 ? "bg-red-50 text-red-700" : "bg-brand-50 text-brand-700"}`}
           >
             {formatCountdown(secondsLeft)}
           </Text>
         </View>
-        <Text className="mt-3 text-xs text-muted">
+        <Text variant="caption" className="mt-3 text-muted">
           {answeredCount} câu đã làm ·{" "}
           {syncing
             ? "Chưa đồng bộ hết; bản nháp được giữ trên thiết bị"
@@ -1014,13 +1015,13 @@ function ExamAttemptScreen({
         {error ? (
           <Text
             accessibilityRole="alert"
-            className="rounded-2xl bg-red-50 p-4 text-sm leading-6 text-red-700"
+            variant="label" className="font-normal rounded-2xl bg-red-50 p-4 text-red-700"
           >
             {error}
           </Text>
         ) : null}
         {!canResumeAttempt(attempt) || !access.can("learning.submit") ? (
-          <Text className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+          <Text variant="label" className="font-normal rounded-2xl bg-amber-50 p-4 text-amber-900">
             {attempt.reviewRequired
               ? "Lượt làm bài đang chờ rà soát. Bạn chỉ có thể xem bài làm."
               : "Lượt làm bài này chỉ được xem, không thể sửa hoặc nộp bài."}
@@ -1029,7 +1030,7 @@ function ExamAttemptScreen({
         {!secondsLeft &&
         canResumeAttempt(attempt) &&
         access.can("learning.submit") ? (
-          <Text className="text-sm font-bold text-red-700">
+          <Text variant="label" className="font-bold text-red-700">
             Hết thời gian. Đang thử nộp bài tự động.
           </Text>
         ) : null}
@@ -1040,7 +1041,7 @@ function ExamAttemptScreen({
           />
         ) : (
           <AppCard className="p-5">
-            <Text className="text-lg font-bold leading-8 text-ink">
+            <Text variant="heading" className="font-bold text-ink">
               {current.question?.content ??
                 "Câu hỏi không còn khả dụng. Liên hệ giáo viên để được xử lý."}
             </Text>
@@ -1055,7 +1056,8 @@ function ExamAttemptScreen({
             onChangeText={(essayText) => setAnswer({ ...answer, essayText })}
             onBlur={() => void flush()}
             placeholder="Nhập câu trả lời..."
-            className="min-h-44 rounded-3xl bg-white p-5 text-base text-ink"
+            variant="body"
+            className="min-h-44 rounded-3xl bg-white p-5 text-ink"
           />
         ) : (
           current.question?.options.map((option) => {
@@ -1069,7 +1071,7 @@ function ExamAttemptScreen({
                 onPress={() => selectOption(current, option.id)}
                 className={`min-h-16 rounded-2xl border p-4 ${selected ? "border-brand-500 bg-brand-50" : "border-slate-100 bg-white"}`}
               >
-                <Text className="text-base leading-6 text-ink">
+                <Text variant="body" className="text-ink">
                   {option.label}. {option.text}
                   {selected ? " ✓" : ""}
                 </Text>
@@ -1092,6 +1094,7 @@ function ExamAttemptScreen({
               className={`size-11 items-center justify-center rounded-full ${i === index ? "bg-brand-600" : answers[question.questionId]?.flagged ? "bg-orange-100" : answers[question.questionId]?.selectedOptionIds.length || answers[question.questionId]?.essayText ? "bg-emerald-100" : "bg-white"}`}
             >
               <Text
+                variant="label"
                 className={
                   i === index ? "font-bold text-white" : "font-bold text-ink"
                 }
@@ -1154,7 +1157,7 @@ function QuestionImageViewer({
   return (
     <AppCard className="overflow-hidden p-0">
       <View className="flex-row items-center justify-between border-b border-slate-100 px-4 py-3">
-        <Text className="text-xs font-bold text-muted">
+        <Text variant="caption" className="font-bold text-muted">
           Câu hỏi dạng ảnh · {Math.round(zoom * 100)}%
         </Text>
         <View className="flex-row gap-2">
@@ -1174,8 +1177,8 @@ function QuestionImageViewer({
       </View>
       {failed ? (
         <View className="items-center p-7">
-          <Feather name="image" size={28} color={colors.subtle} />
-          <Text className="mt-3 text-center text-sm text-muted">
+          <Icon name="image" size={28} color={colors.subtle} />
+          <Text variant="label" className="font-normal mt-3 text-center text-muted">
             Ảnh đã hết hạn hoặc chưa tải được.
           </Text>
           <AppButton
@@ -1232,7 +1235,7 @@ function ZoomButton({
       onPress={onPress}
       className={`size-11 items-center justify-center rounded-full bg-slate-50 ${disabled ? "opacity-40" : ""}`}
     >
-      <Feather name={icon} size={18} color={colors.ink} />
+      <Icon name={icon} size={18} color={colors.ink} />
     </Pressable>
   );
 }
@@ -1249,8 +1252,8 @@ function BackButton({
       onPress={onPress}
       className="mb-5 min-h-11 flex-row items-center self-start rounded-full bg-white px-4"
     >
-      <Feather name="arrow-left" size={17} color={colors.ink} />
-      <Text className="ml-2 text-sm font-bold text-ink">{label}</Text>
+      <Icon name="arrow-left" size={17} color={colors.ink} />
+      <Text variant="label" className="ml-2 font-bold text-ink">{label}</Text>
     </Pressable>
   );
 }
@@ -1258,13 +1261,13 @@ function Meta({
   icon,
   text,
 }: {
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   text: string;
 }) {
   return (
     <View className="flex-row items-center gap-2">
-      <Feather name={icon} size={16} color={colors.muted} />
-      <Text className="text-sm text-muted">{text}</Text>
+      <Icon name={icon} size={16} color={colors.muted} />
+      <Text variant="label" className="font-normal text-muted">{text}</Text>
     </View>
   );
 }
