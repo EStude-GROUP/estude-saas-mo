@@ -70,7 +70,7 @@ export function ProfileScreen({
 
   const className = user.assignedClass?.name ?? user.grade ?? null;
   const address =
-    [user.specificAddress, user.provinceCity].filter(Boolean).join(", ") ||
+    [user.specificAddress, user.wardCommune, user.provinceCity].filter(Boolean).join(", ") ||
     null;
 
   return (
