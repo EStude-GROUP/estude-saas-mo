@@ -8,6 +8,7 @@ export interface Subject {
   name: string;
   vietnameseName?: string | null;
   description?: string;
+  isActive?: boolean;
 }
 
 export interface SchoolClass {

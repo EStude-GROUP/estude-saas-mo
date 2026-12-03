@@ -212,6 +212,8 @@ export interface Subject {
   isActive: boolean;
   createdById?: string | null;
   deletedAt?: string | null;
+  canDeactivate?: boolean;
+  deactivationBlockedReason?: string;
 }
 
 export interface SubjectImportResult {
