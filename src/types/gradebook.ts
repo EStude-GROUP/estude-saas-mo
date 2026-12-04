@@ -13,7 +13,6 @@ export interface GradeOutcome {
 }
 export interface GradePolicy {
   assessmentMode: "NUMERIC" | "COMMENT";
-  annualPeriods: number;
   specialized: boolean;
 }
 export interface GradeScope {
