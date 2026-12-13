@@ -1203,3 +1203,64 @@ test("grade view follows the web gradebook rules", () => {
   assert.equal(JSON.stringify(view.defaultGradeSelection(report)), JSON.stringify({ yearId: "now", classId: "c-now", termId: "t2" }));
   assert.equal(view.defaultGradeSelection({ ...report, terms: [] }).termId, "all");
 });
+
+test("coach quiz edits and clears saved answers, then flushes drafts before grading", async (t) => {
+  const questions = [
+    { questionId: "q1", order: 1, type: "SINGLE_CHOICE", content: "Chọn một", options: [{ id: "a", label: "A", text: "Alpha" }, { id: "b", label: "B", text: "Beta" }] },
+    { questionId: "q2", order: 2, type: "MULTIPLE_CHOICE", content: "Chọn nhiều", options: [{ id: "a", label: "A", text: "One" }, { id: "b", label: "B", text: "Two" }] },
+  ];
+  const calls = [];
+  const quiz = { id: "quiz", title: "Quiz", document: { name: "Tài liệu" }, availableQuestionCount: 2, activeAttemptId: "active" };
+  const app = runtime({
+    "@/lib/quiz-export": { exportQuizPdf: async () => {} },
+    "@/features/study-coach/api/study-coach-api": { studyCoachApi: {
+      getQuizzes: async () => ({ items: [quiz] }), quizHistory: async () => ({ items: [] }),
+      getQuizAttempt: async () => ({ status: "IN_PROGRESS", attemptId: "active", questions, answers: [{ questionId: "q1", selectedOptionIndexes: [0], textAnswer: null }], currentQuestionIndex: 0, totalQuestions: 2, answeredCount: 1, unansweredCount: 1 }),
+      submitQuizAnswer: async (_token, _attempt, questionId, selected, event) => { calls.push({ questionId, selected: Array.from(selected), event }); return { questionId, selectedOptionIndexes: selected, textAnswer: null, progress: { answeredCount: selected.length ? 1 : 0, totalQuestions: 2 } }; },
+      submitQuiz: async () => { calls.push({ submit: true }); return { status: "SUBMITTED", attemptId: "active", title: "Quiz", totalQuestions: 2, correctCount: 1, percentage: 50, durationSeconds: 2, questions: [{ ...questions[0], selectedOptionIndexes: [1], textAnswer: null, correctAnswers: ["Alpha"], correctOptionIndexes: [0], isCorrect: false, explanation: "Alpha đúng vì phù hợp với tài liệu; Beta sai vì trái với định nghĩa." }] }; },
+    } },
+  });
+  const tree = await mount(app.load("@/features/study-coach/screens/StudyCoachQuizScreen").StudyCoachQuizScreen, {});
+  t.after(() => unmount(tree));
+  await act(async () => tree.root.findAllByType("Pressable").find((node) => node.props.accessibilityRole === "button").props.onPress());
+  await click(tree, "Tiếp tục bài đang làm");
+  const choices = () => tree.root.findAllByType("Pressable").filter((node) => ["radio", "checkbox"].includes(node.props.accessibilityRole));
+  assert.equal(choices()[0].props.accessibilityState.checked, true);
+  assert.equal(choices()[1].props.disabled, false);
+  await act(async () => choices()[1].props.onPress());
+  assert.deepEqual(calls[0].selected, [1]);
+  await click(tree, "Câu trước");
+  assert.equal(choices()[1].props.accessibilityState.checked, true);
+  await click(tree, "Xóa lựa chọn");
+  assert.deepEqual(calls[1].selected, []);
+  assert.equal(choices()[1].props.accessibilityState.checked, false);
+  await click(tree, "Câu tiếp");
+  await act(async () => choices()[0].props.onPress());
+  await click(tree, "Nộp quiz");
+  await act(async () => app.alerts.at(-1).buttons.find((button) => button.text === "Nộp bài").onPress());
+  assert.equal(calls.at(-2).questionId, "q2");
+  assert.equal(calls.at(-1).submit, true);
+  assert.match(JSON.stringify(tree.toJSON()), /Đáp án đúng/);
+  assert.match(JSON.stringify(tree.toJSON()), /Beta sai/);
+});
+
+test("coach flashcards repeat hard cards and complete one session without repeating easy cards", async (t) => {
+  const cards = ["one", "two"].map((id) => ({ id, front: `Front ${id}`, back: `Back ${id}`, concept: { title: "Concept" }, document: { name: "Doc" }, queueKind: "NEW", sourceReferences: [] }));
+  const reviews = [], completions = [];
+  const app = runtime({ "@/features/study-coach/api/study-coach-api": { studyCoachApi: {
+    getFlashcardQueue: async () => ({ cards }),
+    reviewFlashcard: async (_token, id, rating) => { reviews.push({ id, rating }); },
+    completeFlashcardSession: async (_token, input) => { completions.push(input); },
+  } } });
+  const tree = await mount(app.load("@/features/study-coach/screens/FlashcardsScreen").FlashcardsScreen, { documentId: "doc" });
+  t.after(() => unmount(tree));
+  async function rate(value) {
+    await click(tree, "Hiện đáp án");
+    await act(async () => tree.root.findAllByType("Pressable").find((node) => node.props.accessibilityLabel?.startsWith(`${value}:`)).props.onPress());
+  }
+  await rate(1); await rate(4); await rate(1); await rate(1);
+  assert.deepEqual(reviews.map((item) => item.id), ["one", "two", "one", "one"]);
+  assert.equal(completions.length, 1);
+  assert.equal(completions[0].reviewedCardCount, 2);
+  assert.match(JSON.stringify(tree.toJSON()), /Hoàn thành phiên học/);
+});

@@ -17,6 +17,8 @@ import {
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { colors } from "@/theme/colors";
 
+import { PracticeGeneration } from "@/features/study-coach/components/PracticeGeneration";
+
 interface Props {
   materialId: string;
   onBack: () => void;
@@ -210,6 +212,7 @@ export function StudyCoachMaterialDetailScreen({
             </AppCard>
           ) : (
             <>
+              <PracticeGeneration materialId={materialId} enabled={data.capabilities.processing.enabled} />
               <AppCard className="p-5">
                 <Text variant="heading" className="font-extrabold text-ink">
                   Sẵn sàng học

@@ -23,6 +23,7 @@ import type {
   StudyCoachQuizHistoryItem,
 } from "@/types/study-coach";
 interface PendingAnswer {
+  clear?: boolean;
   questionId: string;
   selectedOptionIndexes: number[];
   textAnswer?: string;
@@ -77,6 +78,9 @@ export function StudyCoachQuizScreen({
     setPendingSubmitId(null);
     if (next.status === "IN_PROGRESS") {
       setIndex(next.currentQuestionIndex);
+      const savedAnswer = next.answers.find((item) => item.questionId === next.questions[next.currentQuestionIndex]?.questionId);
+      setSelection(savedAnswer?.selectedOptionIndexes ?? []);
+      setTextAnswer(savedAnswer?.textAnswer ?? "");
       const saved = await readLearningState<{ flags?: string[] }>(
         key(next.attemptId),
       );
@@ -133,13 +137,13 @@ export function StudyCoachQuizScreen({
     const questionId = active?.questions[next]?.questionId;
     if (!questionId) return;
     setIndex(next);
-    setSelection(draftSelections[questionId] ?? []);
-    setTextAnswer(draftTextAnswers[questionId] ?? "");
+    setSelection(draftSelections[questionId] ?? active?.answers.find((item) => item.questionId === questionId)?.selectedOptionIndexes ?? []);
+    setTextAnswer(draftTextAnswers[questionId] ?? active?.answers.find((item) => item.questionId === questionId)?.textAnswer ?? "");
   }
   async function submit(existing?: PendingAnswer) {
-    if (!accessToken || !active || !question || answer) return;
+    if (!accessToken || !active || !question || (pendingAnswer && !existing) || pendingSubmitId) return;
     await action.run(async () => {
-      const payload = existing ?? {
+      const payload: PendingAnswer = existing ?? {
         questionId: question.questionId,
         selectedOptionIndexes: selection,
         textAnswer:
@@ -147,9 +151,9 @@ export function StudyCoachQuizScreen({
         clientEventId: eventId("quiz-answer"),
       };
       if (
-        question.type === "FILL_BLANK"
+        !payload.clear && (question.type === "FILL_BLANK"
           ? !payload.textAnswer
-          : !payload.selectedOptionIndexes.length
+          : !payload.selectedOptionIndexes.length)
       )
         throw new Error(
           "Nhập câu trả lời hoặc chọn đáp án trước khi xác nhận.",
@@ -171,7 +175,7 @@ export function StudyCoachQuizScreen({
           ...active.answers.filter(
             (item) => item.questionId !== saved.questionId,
           ),
-          saved,
+          ...(payload.clear ? [] : [saved]),
         ],
       });
       setPendingAnswer(null);
@@ -185,25 +189,34 @@ export function StudyCoachQuizScreen({
         delete next[payload.questionId];
         return next;
       });
-      if (index < active.questions.length - 1) {
+      if (!payload.clear && index < active.questions.length - 1) {
         const nextIndex = index + 1;
         const nextId = active.questions[nextIndex].questionId;
         setIndex(nextIndex);
-        setSelection(draftSelections[nextId] ?? []);
-        setTextAnswer(draftTextAnswers[nextId] ?? "");
+        setSelection(draftSelections[nextId] ?? active.answers.find((item) => item.questionId === nextId)?.selectedOptionIndexes ?? []);
+        setTextAnswer(draftTextAnswers[nextId] ?? active.answers.find((item) => item.questionId === nextId)?.textAnswer ?? "");
       } else {
-        setSelection([]);
-        setTextAnswer("");
+        setSelection(payload.clear ? [] : saved.selectedOptionIndexes);
+        setTextAnswer(payload.clear ? "" : saved.textAnswer ?? "");
       }
     });
   }
   async function finish(existing?: string) {
     if (!accessToken || !active) return;
     await action.run(async () => {
-      const id = existing ?? eventId("quiz-submit");
-      setPendingSubmitId(id);
+      const submissionId = existing ?? eventId("quiz-submit");
+      setPendingSubmitId(submissionId);
+      for (const q of active.questions) {
+        const id = q.questionId;
+        if (!(id in draftSelections) && !(id in draftTextAnswers)) continue;
+        const selected = draftSelections[id] ?? [];
+        const text = draftTextAnswers[id]?.trim();
+        const previous = active.answers.find((item) => item.questionId === id);
+        if (!selected.length && !text && !previous) continue;
+        await studyCoachApi.submitQuizAnswer(accessToken, active.attemptId, id, selected, `${submissionId}-${q.order}`, q.type === "FILL_BLANK" ? text : undefined);
+      }
       await apply(
-        await studyCoachApi.submitQuiz(accessToken, active.attemptId, id),
+        await studyCoachApi.submitQuiz(accessToken, active.attemptId, submissionId),
       );
       void load();
     });
@@ -395,7 +408,7 @@ export function StudyCoachQuizScreen({
             {question.type === "FILL_BLANK" ? (
               <AppTextField
                 label="Câu trả lời"
-                value={answer?.textAnswer ?? textAnswer}
+                value={textAnswer}
                 onChangeText={(text) => {
                   setTextAnswer(text);
                   setDraftTextAnswers((previous) => ({
@@ -404,7 +417,7 @@ export function StudyCoachQuizScreen({
                   }));
                 }}
                 editable={
-                  !answer && !action.busy && !pendingAnswer && !pendingSubmitId
+                  !action.busy && !pendingAnswer && !pendingSubmitId
                 }
                 maxLength={500}
                 placeholder="Nhập từ hoặc cụm từ còn thiếu"
@@ -412,7 +425,7 @@ export function StudyCoachQuizScreen({
             ) : (
               question.options.map((option, optionIndex) => {
                 const checked = (
-                  answer?.selectedOptionIndexes ?? selection
+                  selection
                 ).includes(optionIndex);
                 return (
                   <Pressable
@@ -422,7 +435,6 @@ export function StudyCoachQuizScreen({
                     }
                     accessibilityState={{ checked }}
                     disabled={
-                      !!answer ||
                       action.busy ||
                       !!pendingAnswer ||
                       !!pendingSubmitId
@@ -433,7 +445,7 @@ export function StudyCoachQuizScreen({
                           ? selection.includes(optionIndex)
                             ? selection.filter((id) => id !== optionIndex)
                             : [...selection, optionIndex]
-                          : [optionIndex];
+                          : selection.includes(optionIndex) ? [] : [optionIndex];
                       setSelection(next);
                       setDraftSelections((previous) => ({
                         ...previous,
@@ -443,6 +455,7 @@ export function StudyCoachQuizScreen({
                         void submit({
                           questionId: question.questionId,
                           selectedOptionIndexes: next,
+                          clear: !next.length,
                           clientEventId: eventId("quiz-answer"),
                         });
                     }}
@@ -455,11 +468,7 @@ export function StudyCoachQuizScreen({
                 );
               })
             )}
-            {answer ? (
-              <Text variant="label" className="font-semibold text-emerald-700">
-                Đã lưu câu trả lời
-              </Text>
-            ) : (
+            {(
               <AppButton
                 label="Xác nhận câu trả lời"
                 loading={action.busy}
@@ -473,6 +482,7 @@ export function StudyCoachQuizScreen({
                 onPress={() => void submit()}
               />
             )}
+            {answer || selection.length || textAnswer ? <AppButton label="Xóa lựa chọn" variant="secondary" disabled={action.busy || !!pendingAnswer || !!pendingSubmitId} onPress={() => void submit({ questionId: question.questionId, selectedOptionIndexes: [], clear: true, clientEventId: eventId("quiz-clear") })} /> : null}
             {pendingAnswer ? (
               <AppButton
                 label="Gửi lại câu trả lời"
@@ -517,7 +527,7 @@ export function StudyCoachQuizScreen({
                   ? void finish(pendingSubmitId)
                   : Alert.alert(
                       "Nộp bài luyện?",
-                      `${active.unansweredCount} câu chưa trả lời. Câu trả lời chưa xác nhận sẽ không được tính.`,
+                      "Bạn vẫn có thể quay lại sửa trước khi nộp. Các lựa chọn hiện tại sẽ được lưu và chấm khi nộp bài.",
                       [
                         { text: "Tiếp tục làm", style: "cancel" },
                         { text: "Nộp bài", onPress: () => void finish() },
@@ -583,15 +593,19 @@ export function StudyCoachQuizScreen({
                 item.options.map((option, i) => (
                   <Text
                     key={option.id}
-                    variant="label" className={`mt-2 ${item.selectedOptionIndexes.includes(i) ? "font-bold text-brand-700" : "text-muted"}`}
+                    variant="label" className={`mt-2 ${item.correctOptionIndexes?.includes(i) || item.correctAnswers.includes(option.text) ? "font-bold text-emerald-700" : item.selectedOptionIndexes.includes(i) ? "font-bold text-rose-700" : "text-muted"}`}
                   >
                     {option.label}. {option.text}
+                    {item.correctOptionIndexes?.includes(i) || item.correctAnswers.includes(option.text) ? " · Đáp án đúng" : ""}
                     {item.selectedOptionIndexes.includes(i)
                       ? " · Bạn chọn"
                       : ""}
                   </Text>
                 ))
               )}
+              {!item.isCorrect && item.answerFeedback ? <Text variant="body" className="mt-3 font-bold text-rose-700">{item.answerFeedback}</Text> : null}
+              {item.explanation ? <Text variant="body" className="mt-3 text-ink">Giải thích đáp án và lỗi sai: {item.explanation}</Text> : null}
+              {item.sourceReferences?.map((source, i) => <Text key={i} variant="caption" className="mt-2 text-muted">Trang {source.pageNumber}: “{source.excerpt}”</Text>)}
             </AppCard>
           ))}
         </View>

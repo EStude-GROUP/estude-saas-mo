@@ -13,7 +13,9 @@ import { AppText as Text } from "@/components/ui/Typography";
 import { colors } from "@/theme/colors";
 import { readLearningState, saveLearningState } from "@/lib/learning-storage";
 import { Chips } from "@/features/student/components/StudentUI";
+import { advanceFlashcardQueue } from "@/features/study-coach/flashcard-session";
 interface StoredSession {
+  attempts?: Record<string, number>;
   ids: string[];
   total: number;
   reviewed: number;
@@ -27,14 +29,14 @@ const ratings = [
   {
     value: 1 as const,
     label: "Học lại",
-    detail: "Không nhớ",
+    detail: "Ôn lại sau vài thẻ",
     color: "#be123c",
     background: "bg-red-50",
   },
   {
     value: 2 as const,
     label: "Khó",
-    detail: "Rất khó",
+    detail: "Lặp lại trong phiên",
     color: "#b45309",
     background: "bg-orange-50",
   },
@@ -48,7 +50,7 @@ const ratings = [
   {
     value: 4 as const,
     label: "Dễ",
-    detail: "Rất dễ",
+    detail: "Bỏ qua trong phiên, giãn lịch ôn",
     color: "#047857",
     background: "bg-emerald-50",
   },
@@ -74,6 +76,7 @@ export function FlashcardsScreen({
   const [cards, setCards] = useState<StudyCoachFlashcard[]>([]);
   const [total, setTotal] = useState(0);
   const [reviewed, setReviewed] = useState(0);
+  const [attempts, setAttempts] = useState<Record<string, number>>({});
   const [revealed, setRevealed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -109,13 +112,19 @@ export function FlashcardsScreen({
           Number.isInteger(stored.reviewed) &&
           stored.mode === mode &&
           typeof stored.eventId === "string";
+        const byId = new Map(queue.cards.map((card) => [card.id, card]));
+        if (valid) await Promise.all(stored.ids.filter((id) => !byId.has(id)).map(async (id) => {
+          try { byId.set(id, await studyCoachApi.getFlashcard(accessToken, id)); }
+          catch (cause) { if ((cause as { status?: number }).status !== 404) throw cause; }
+        }));
         const restored = valid
           ? stored.ids.flatMap((id) => {
-              const card = queue.cards.find((item) => item.id === id);
+              const card = byId.get(id);
               return card ? [card] : [];
             })
           : queue.cards;
         const next = {
+          attempts: valid ? stored.attempts ?? {} : {},
           ids: restored.map((card) => card.id),
           total: valid ? stored.total : restored.length,
           reviewed: valid
@@ -129,6 +138,7 @@ export function FlashcardsScreen({
               : null,
         };
         setCards(restored);
+        setAttempts(next.attempts);
         setTotal(next.total);
         setReviewed(next.reviewed);
         setSessionEventId(next.eventId);
@@ -166,6 +176,7 @@ export function FlashcardsScreen({
       eventId: sessionEventId,
       mode,
       pending: { rating, clientEventId },
+      attempts,
     });
     try {
       await studyCoachApi.reviewFlashcard(
@@ -174,7 +185,9 @@ export function FlashcardsScreen({
         rating,
         clientEventId,
       );
-      if (cards.length === 1 && documentId)
+      const next = advanceFlashcardQueue(cards, attempts, rating);
+      const nextReviewed = reviewed + (next.completed ? 1 : 0);
+      if (!next.cards.length && documentId)
         await studyCoachApi.completeFlashcardSession(accessToken, {
           documentId,
           reviewedCardCount: total,
@@ -183,19 +196,21 @@ export function FlashcardsScreen({
         });
       saveLearningState(
         sessionKey,
-        cards.length > 1
+        next.cards.length > 0
           ? {
-              ids: cards.slice(1).map((card) => card.id),
+              ids: next.cards.map((card) => card.id),
+              attempts: next.attempts,
               total,
-              reviewed: reviewed + 1,
+              reviewed: nextReviewed,
               eventId: sessionEventId,
               mode,
               pending: null,
             }
           : null,
       );
-      setCards((items) => items.slice(1));
-      setReviewed((value) => value + 1);
+      setCards(next.cards);
+      setAttempts(next.attempts);
+      setReviewed(nextReviewed);
       setRevealed(false);
       setPending(null);
     } catch (cause) {
@@ -251,7 +266,7 @@ export function FlashcardsScreen({
       </Text>
 
       <Text variant="label" className="mt-3 font-bold text-muted">
-        Tối đa 30 thẻ đến hạn và thẻ mới mỗi phiên.
+        Mỗi phiên lấy tối đa 20 thẻ. Thẻ khó lặp tối đa 3 lượt; thẻ dễ được bỏ qua trong phiên.
       </Text>
 
       {error && !current ? (
@@ -332,6 +347,7 @@ export function FlashcardsScreen({
                 {current.queueKind === "DUE" ? "Đến hạn" : "Thẻ mới"}
               </Text>
             </View>
+            {attempts[current.id] ? <Text variant="label" className="mt-4 font-bold text-amber-700">Ôn lại thẻ khó · đã gặp {attempts[current.id]}/3 lượt</Text> : null}
             <Text variant="caption" className="mt-8 font-bold uppercase tracking-wider text-subtle">
               Câu hỏi
             </Text>

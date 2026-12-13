@@ -73,6 +73,10 @@ async function uploadPdfToAuthorizedUrl(
 }
 
 export const studyCoachApi = {
+  getPracticeGeneration: (accessToken: string, materialId: string) =>
+    apiRequest<StudyCoachGenerationJob | null>(`/study-coach/materials/${encodeURIComponent(materialId)}/practice-generation`, { accessToken }),
+  generatePractice: (accessToken: string, materialId: string, kind: "FLASHCARDS" | "QUESTIONS") =>
+    apiRequest<StudyCoachGenerationJob>(`/study-coach/materials/${encodeURIComponent(materialId)}/practice-generation`, { accessToken, method: "POST", body: JSON.stringify({ kind }) }),
   getAllMaterials: async (accessToken: string) => {
     const first = await studyCoachApi.getMaterials(accessToken, 1, 100);
     const items = [...first.items];
@@ -147,6 +151,8 @@ export const studyCoachApi = {
         method: "POST",
       },
     ),
+  getFlashcard: (accessToken: string, id: string) =>
+    apiRequest<StudyCoachFlashcardQueue["cards"][number]>(`/study-coach/flashcards/${encodeURIComponent(id)}`, { accessToken }),
   getFlashcardQueue: (
     accessToken: string,
     documentId?: string,

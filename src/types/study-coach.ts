@@ -58,6 +58,7 @@ export interface StudyCoachUploadSession {
   expiresIn: number;
 }
 export interface StudyCoachGenerationJob {
+  practiceKind?: "" | "FLASHCARDS" | "QUESTIONS";
   jobId: string;
   status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "CANCELLED";
   documentId: string;
@@ -210,6 +211,10 @@ export interface StudyCoachQuizResult {
     selectedOptionIndexes: number[];
     textAnswer: string | null;
     correctAnswers: string[];
+    correctOptionIndexes?: number[];
+    explanation?: string;
+    answerFeedback?: string;
+    sourceReferences?: StudyCoachFlashcard["sourceReferences"];
     score: number;
     maxScore: 1;
     type: StudyCoachQuizQuestionType;
