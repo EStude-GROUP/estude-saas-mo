@@ -109,7 +109,7 @@ const tabs: Array<{
   icon: NavigationIconName;
 }> = [
   { id: "home", label: "Trang chủ", icon: "home" },
-  { id: "courses", label: "Lớp học", icon: "book-open" },
+  { id: "courses", label: "Môn học", icon: "book-open" },
   { id: "study-coach", label: "Study Coach", icon: "brain-circuit" },
   { id: "plans", label: "Lộ trình", icon: "list-checks" },
   { id: "activity", label: "Hoạt động", icon: "bell" },
@@ -435,6 +435,10 @@ export function AppNavigator() {
                   )
                 }
                 onQuiz={() => setActiveTab("study-quiz")}
+                onOpen={(screen, materialId) => {
+                  setStudyMaterialId(materialId);
+                  setActiveTab(screen);
+                }}
               />
             ) : null}
             {displayedTab === "insights" ? (

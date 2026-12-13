@@ -1,7 +1,7 @@
 import { ApiError, apiRequest } from "@/lib/api-client";
 import type {
   ConceptMasteryState,
-  ConceptMasteryView,
+  ConceptMasteryResult,
   InsightScope,
   LearningInsight,
   StudyCoachCapabilities,
@@ -244,7 +244,7 @@ export const studyCoachApi = {
     const params = new URLSearchParams();
     if (state) params.set("state", state);
     if (documentId) params.set("documentId", documentId);
-    return apiRequest<{ items: ConceptMasteryView[]; total: number }>(
+    return apiRequest<ConceptMasteryResult>(
       `/study-coach/mastery${params.size ? `?${params.toString()}` : ""}`,
       { accessToken },
     );

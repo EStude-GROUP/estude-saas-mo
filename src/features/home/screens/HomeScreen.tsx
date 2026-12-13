@@ -1,3 +1,4 @@
+import { readableNotificationText } from "@/features/engagement/notification-view";
 import type { StudentNavigate } from "@/navigation/student-routes";
 import { useState } from "react";
 import {
@@ -362,13 +363,14 @@ function StudentHome({
   );
 }
 
+// Only screens the bottom tab bar doesn't already reach (Lớp học, Study Coach, Lộ trình are tabs).
 const quickLinks = [
-  { screen: "courses", label: "Môn học", icon: "book-open" },
   { screen: "assignments", label: "Bài tập", icon: "file-text" },
-  { screen: "study-coach", label: "AI Coach", icon: "brain-circuit" },
-  { screen: "plans", label: "Lộ trình", icon: "list-checks" },
+  { screen: "exams", label: "Bài thi", icon: "clipboard" },
   { screen: "grades", label: "Sổ điểm", icon: "bar-chart-2" },
   { screen: "review", label: "Ôn bài thi", icon: "target" },
+  { screen: "mastery", label: "Năng lực", icon: "award" },
+  { screen: "flashcards", label: "Thẻ ghi nhớ", icon: "layers" },
 ] as const;
 
 function QuickLink({
@@ -535,7 +537,7 @@ function HomeNotificationCard({
           className="font-normal mt-1 text-muted"
           numberOfLines={2}
         >
-          {item.message}
+          {readableNotificationText(item.message)}
         </Text>
         <Text variant="label" className="mt-2 font-semibold text-brand-700">
           {item.senderName} · {formatRelativeTime(item.createdAt)}

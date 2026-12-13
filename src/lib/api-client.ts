@@ -11,6 +11,8 @@ export class ApiError extends Error {
   }
 }
 
+const REQUEST_TIMEOUT_MS = 30_000;
+
 interface RequestOptions extends RequestInit {
   accessToken?: string | null;
 }
@@ -64,9 +66,19 @@ export async function apiRequest<T>(
       : accessToken
     : null;
   let response: Response;
+  // A request that never answers would leave screens spinning forever.
+  // Uploads (FormData) and callers with their own signal manage their own time.
+  const timeout =
+    init.signal || init.body instanceof FormData
+      ? null
+      : new AbortController();
+  const timer = timeout
+    ? setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS)
+    : undefined;
   try {
     response = await fetch(`${requestApiUrl}${path}`, {
       ...init,
+      signal: init.signal ?? timeout?.signal,
       credentials: init.credentials ?? "include",
       headers: {
         Accept: "application/json",
@@ -78,10 +90,17 @@ export async function apiRequest<T>(
       },
     });
   } catch {
+    if (timeout?.signal.aborted)
+      throw new ApiError(
+        "Máy chủ phản hồi quá lâu. Vui lòng thử lại.",
+        0,
+      );
     const developmentHint = __DEV__
       ? ` (${env.apiUrl}). Kiểm tra điện thoại và máy chủ đang dùng cùng mạng Wi-Fi.`
       : ".";
     throw new ApiError(`Không thể kết nối đến máy chủ${developmentHint}`, 0);
+  } finally {
+    clearTimeout(timer);
   }
   if (requestEpoch !== sessionEpoch || requestApiUrl !== env.apiUrl) {
     throw new ApiError("Trường hoặc phiên đăng nhập đã thay đổi.", 401);

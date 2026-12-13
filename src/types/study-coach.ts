@@ -236,6 +236,20 @@ export interface ConceptMasteryView {
   targetDifficulty: AdaptiveDifficulty;
   updatedAt: string;
 }
+export interface StudyCoachLearningActivity {
+  flashcardReviewCount: number;
+  quizAnswerCount: number;
+  flashcardSessionCount: number;
+  quizCompletionCount: number;
+  totalCompletedSessions: number;
+  totalActivityCount: number;
+}
+export interface ConceptMasteryResult {
+  items: ConceptMasteryView[];
+  total: number;
+  activity?: StudyCoachLearningActivity;
+  policy?: { minimumEvidenceRequired: number };
+}
 export type InsightScope = "DOCUMENT" | "STUDENT";
 export type InsightActionType = "LEARN" | "PRACTICE" | "REVIEW" | "CHALLENGE";
 export interface LearningInsight {

@@ -157,6 +157,7 @@ export function StudentWorkspace({
         <StudyCoachMasteryScreen
           onBack={onBack}
           onQuiz={() => onNavigate({ screen: "study-quiz" })}
+          onOpen={(screen, materialId) => onNavigate({ screen, materialId })}
         />
       );
     case "flashcards":
@@ -173,6 +174,7 @@ export function StudentWorkspace({
           onQuiz={() =>
             onNavigate({ screen: "study-quiz", materialId: route.materialId })
           }
+          onOpen={(screen, materialId) => onNavigate({ screen, materialId })}
         />
       );
     case "insights":

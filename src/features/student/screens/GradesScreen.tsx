@@ -236,14 +236,6 @@ function OfficialReport({
         />
       )}
 
-      <View className="rounded-2xl bg-slate-100 p-4">
-        <Text variant="caption" className="text-muted">
-          Chỉ hiển thị điểm giáo viên đã công bố. Dấu — là chưa đánh giá, khác
-          với điểm 0. ĐTB học kỳ = (tổng TX + 2 × GK + 3 × CK) / (số cột TX +
-          5). ĐTB cả năm = (HKI + 2 × HKII) / 3; môn nhận xét dùng kết quả HKII.
-          Kết quả học tập không phải quyết định lên lớp hay khen thưởng.
-        </Text>
-      </View>
     </>
   );
 }
