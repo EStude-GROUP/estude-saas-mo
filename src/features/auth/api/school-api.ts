@@ -1,4 +1,5 @@
 import { env } from "@/config/env";
+import { webProdUrl } from "@/config/web-prod-proxy";
 import { ApiError } from "@/lib/api-client";
 import type { School, SchoolDirectory } from "@/types/school";
 import type { ApiEnvelope } from "@/types/auth";
@@ -52,7 +53,7 @@ async function publicRequest<T>(url: string, signal?: AbortSignal): Promise<T> {
   signal?.addEventListener("abort", abort);
   const timer = setTimeout(abort, 12_000);
   try {
-    const response = await fetch(url, {
+    const response = await fetch(webProdUrl(url), {
       signal: controller.signal,
       credentials: "omit",
       headers: { Accept: "application/json" },
@@ -102,7 +103,7 @@ export const schoolApi = {
       items: data.items.map((item) => {
         const school = readSavedSchool(JSON.stringify(item));
         if (!school) throw new ApiError("Thông tin trường không hợp lệ.", 502);
-        return { ...school, logoUrl: `${school.portalUrl}/api/v1/tenant/logo` };
+        return { ...school, logoUrl: webProdUrl(`${school.portalUrl}/api/v1/tenant/logo`) };
       }),
     };
   },
@@ -129,16 +130,16 @@ export const schoolApi = {
       ...school,
       name: tenant.name,
       portalUrl,
-      logoUrl: `${portalUrl}/api/v1/tenant/logo`,
+      logoUrl: webProdUrl(`${portalUrl}/api/v1/tenant/logo`),
       branding: {
         displayName: tenant.branding?.displayName?.trim() || tenant.name,
         primaryColor: tenant.branding?.primaryColor ?? "#2269ef",
         revision: tenant.branding?.revision ?? 0,
         logoUrl: tenant.branding?.logoUrl?.startsWith("/api/v1/tenant/logo?")
-          ? `${portalUrl}${tenant.branding.logoUrl}`
+          ? webProdUrl(`${portalUrl}${tenant.branding.logoUrl}`)
           : null,
         coverUrl: tenant.branding?.coverUrl?.startsWith("/api/v1/tenant/cover?")
-          ? `${portalUrl}${tenant.branding.coverUrl}`
+          ? webProdUrl(`${portalUrl}${tenant.branding.coverUrl}`)
           : null,
       },
     };

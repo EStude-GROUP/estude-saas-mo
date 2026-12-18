@@ -14,6 +14,26 @@ npm start -- --android
 
 Quét QR bằng Expo Go, hoặc chạy `npm run android` / `npm run ios` với môi trường native đã được thiết lập. Xem giao diện bằng trình duyệt qua `npm run web`.
 
+## Chạy web local với API production
+
+```bash
+npm run web:prod
+```
+
+Mở `http://localhost:8094`. Lệnh này bật proxy chỉ trên máy local tại
+`127.0.0.1:8096`, cho danh sách trường, API học sinh và WebSocket chat.
+Chỉ API `saas-api.estude.io.vn` và cổng `student-*.estude.io.vn` được chuyển tiếp;
+token xác thực vẫn được backend kiểm tra. Proxy không chuyển cookie localhost
+lên production và không lưu cookie production trên máy. Dừng bằng Ctrl+C.
+
+Lệnh mới tự đặt env production và cờ `EXPO_PUBLIC_WEB_PROD_PROXY=1` cho phiên
+Expo này. Không thêm cờ đó vào env dùng chung. `npm run web` và native vẫn dùng
+cấu hình thông thường; bản build production không dùng proxy. Dữ liệu từ server
+là dữ liệu thật: làm bài, nộp bài, gửi tin nhắn sẽ cập nhật production.
+
+Hai cổng `8094` và `8096` cần trống trước khi chạy. Nếu đã có Expo dùng cổng 8094,
+dừng tiến trình cũ bằng Ctrl+C trước.
+
 ## Chọn trường và đăng nhập theo tenant
 
 Chọn trường và đăng nhập nằm chung một màn. Mở ô **Trường học**, tìm theo tên

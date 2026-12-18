@@ -1,4 +1,5 @@
 import { env } from "@/config/env";
+import { webProdUrl } from "@/config/web-prod-proxy";
 import type { ApiEnvelope } from "@/types/auth";
 
 export class ApiError extends Error {
@@ -76,7 +77,7 @@ export async function apiRequest<T>(
     ? setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS)
     : undefined;
   try {
-    response = await fetch(`${requestApiUrl}${path}`, {
+    response = await fetch(webProdUrl(`${requestApiUrl}${path}`), {
       ...init,
       signal: init.signal ?? timeout?.signal,
       credentials: init.credentials ?? "include",

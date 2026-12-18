@@ -4,6 +4,8 @@
  * the first frame, commands carry an id that the server acknowledges.
  * Mirrors estude-saas-frontend/lib/go-chat-socket.ts.
  */
+import { webProdUrl } from "@/config/web-prod-proxy";
+
 export interface ChatSocket {
   readonly connected: boolean;
   timeout(ms: number): ChatSocket;
@@ -22,7 +24,7 @@ type Ack = (error: Error | null, result?: unknown) => void;
 
 /** `https://host/api/v1` → `wss://host/api/v1/class-chat/ws`, plus the Origin the server checks. */
 export function chatSocketEndpoint(apiUrl: string) {
-  const base = new URL(`${apiUrl.replace(/\/$/, "")}/class-chat/ws`);
+  const base = new URL(webProdUrl(`${apiUrl.replace(/\/$/, "")}/class-chat/ws`));
   const origin = `${base.protocol}//${base.host}`;
   base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
   return { url: base.toString(), origin };
